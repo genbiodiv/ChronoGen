@@ -1,0 +1,146 @@
+import { Species, TimePeriod, Environment } from './types';
+
+// Helper to generate DNA string from morphology
+const generateDNA = (morph: any): string => {
+  const map: any = {
+    round: 'A', square: 'T', triangle: 'C',
+    solid: 'GG', striped: 'GT', spotted: 'TT',
+    red: 'AA', blue: 'CC', green: 'TT', yellow: 'GG', purple: 'AC', darkpink: 'AG'
+  };
+  // Default fallback to 'A' if undefined to prevent errors
+  return `${map[morph.headShape] || 'A'}${morph.bodySegments}${morph.legCount}${morph.hasTail ? 'A' : 'G'}${map[morph.color] || 'A'}`;
+};
+
+export const ENVIRONMENTS: Environment[] = [
+  { id: 'env_ocean', name: 'Océano', type: 'aquatic', description: 'Aguas profundas.' },
+  { id: 'env_forest', name: 'Bosque', type: 'forest', description: 'Vegetación alta.' },
+  { id: 'env_desert', name: 'Desierto', type: 'desert', description: 'Arena y sol.' },
+  { id: 'env_tundra', name: 'Tundra', type: 'tundra', description: 'Frío y hielo.' },
+];
+
+/* 
+  TRUTH TREE STRUCTURE (Deep Time: T-5 to T0)
+  Root (T-5) -> Splits to Clade A (Legless/Aquatic) and Clade B (Legged/Terrestrial)
+*/
+
+// --- T-5: ANCIENT ROOT ---
+const morph_Root = { bodySegments: 1, legCount: 0, headShape: 'round', hasTail: true, color: '#64748b', pattern: 'solid', size: 30 };
+const sp_Root: Species = {
+  id: 'root', code: 'LUCA', name: 'Primus', timePeriod: TimePeriod.ANCIENT,
+  morphology: morph_Root as any, dnaSequence: generateDNA(morph_Root), parentId: null
+};
+
+// --- T-4: MIOCENE (First Split) ---
+// Lineage A: Kept round head, aquatic
+const morph_A_T4 = { ...morph_Root, size: 35, color: '#475569' }; 
+const sp_A_T4: Species = {
+  id: 'anc_A_t4', code: 'AQU', name: 'Aqua', timePeriod: TimePeriod.MIOCENE,
+  morphology: morph_A_T4 as any, dnaSequence: generateDNA(morph_A_T4), parentId: 'root'
+};
+
+// Lineage B: Developed legs, moved to land
+const morph_B_T4 = { ...morph_Root, legCount: 2, headShape: 'square', color: '#78350f' }; // Brown
+const sp_B_T4: Species = {
+  id: 'anc_B_t4', code: 'TER', name: 'Terra', timePeriod: TimePeriod.MIOCENE,
+  morphology: morph_B_T4 as any, dnaSequence: generateDNA(morph_B_T4), parentId: 'root'
+};
+
+// --- T-3: PLIOCENE ---
+// Lineage A -> A1 (Blue/Ice)
+const morph_A1_T3 = { ...morph_A_T4, color: '#1e40af', size: 40 }; // Blue
+const sp_A1_T3: Species = {
+  id: 'anc_A1_t3', code: 'GLA', name: 'Glacius', timePeriod: TimePeriod.PLIOCENE,
+  morphology: morph_A1_T3 as any, dnaSequence: generateDNA(morph_A1_T3), parentId: 'anc_A_t4'
+};
+// Lineage B -> B1 (Forest/Green) & B2 (Desert/Red)
+const morph_B1_T3 = { ...morph_B_T4, legCount: 4, color: '#166534' }; // Green
+const sp_B1_T3: Species = {
+  id: 'anc_B1_t3', code: 'SIL', name: 'Silva', timePeriod: TimePeriod.PLIOCENE,
+  morphology: morph_B1_T3 as any, dnaSequence: generateDNA(morph_B1_T3), parentId: 'anc_B_t4'
+};
+const morph_B2_T3 = { ...morph_B_T4, legCount: 2, color: '#991b1b' }; // Red
+const sp_B2_T3: Species = {
+  id: 'anc_B2_t3', code: 'IGN', name: 'Ignis', timePeriod: TimePeriod.PLIOCENE,
+  morphology: morph_B2_T3 as any, dnaSequence: generateDNA(morph_B2_T3), parentId: 'anc_B_t4'
+};
+
+// --- T-2: PLEISTOCENE ---
+// A1 splits -> A1a (Spiked/Triangle), A1b (Round/Fat)
+const morph_A1a_T2 = { ...morph_A1_T3, headShape: 'triangle' };
+const sp_A1a_T2: Species = {
+  id: 'anc_A1a_t2', code: 'TRI', name: 'Triang', timePeriod: TimePeriod.PLEISTOCENE,
+  morphology: morph_A1a_T2 as any, dnaSequence: generateDNA(morph_A1a_T2), parentId: 'anc_A1_t3'
+};
+const morph_A1b_T2 = { ...morph_A1_T3, bodySegments: 2 };
+const sp_A1b_T2: Species = {
+  id: 'anc_A1b_t2', code: 'SEG', name: 'Segmen', timePeriod: TimePeriod.PLEISTOCENE,
+  morphology: morph_A1b_T2 as any, dnaSequence: generateDNA(morph_A1b_T2), parentId: 'anc_A1_t3'
+};
+
+// B1 (4 legs) -> B1a (Striped), B1b (Spotted)
+const morph_B1a_T2 = { ...morph_B1_T3, pattern: 'striped' };
+const sp_B1a_T2: Species = {
+  id: 'anc_B1a_t2', code: 'STR', name: 'Striatus', timePeriod: TimePeriod.PLEISTOCENE,
+  morphology: morph_B1a_T2 as any, dnaSequence: generateDNA(morph_B1a_T2), parentId: 'anc_B1_t3'
+};
+const morph_B1b_T2 = { ...morph_B1_T3, pattern: 'spotted' };
+const sp_B1b_T2: Species = {
+  id: 'anc_B1b_t2', code: 'MAC', name: 'Macula', timePeriod: TimePeriod.PLEISTOCENE,
+  morphology: morph_B1b_T2 as any, dnaSequence: generateDNA(morph_B1b_T2), parentId: 'anc_B1_t3'
+};
+
+// B2 (2 legs, Red) -> Continues as B2a (adds tail spikes/mod)
+const morph_B2a_T2 = { ...morph_B2_T3, hasTail: false }; // Lost tail
+const sp_B2a_T2: Species = {
+  id: 'anc_B2a_t2', code: 'CUR', name: 'Curtus', timePeriod: TimePeriod.PLEISTOCENE,
+  morphology: morph_B2a_T2 as any, dnaSequence: generateDNA(morph_B2a_T2), parentId: 'anc_B2_t3'
+};
+
+// --- T-1: RECENT PAST ---
+// A1a -> A1a_1 (Purple)
+const sp_A1a_1_T1: Species = { id: 'anc_A1a_1_t1', code: 'PUR', name: 'Purp', timePeriod: TimePeriod.RECENT, morphology: { ...morph_A1a_T2, color: '#7e22ce' } as any, dnaSequence: '...', parentId: 'anc_A1a_t2' };
+
+// A1b -> A1b_1 (Dark Blue)
+const sp_A1b_1_T1: Species = { id: 'anc_A1b_1_t1', code: 'AZU', name: 'Azure', timePeriod: TimePeriod.RECENT, morphology: { ...morph_A1b_T2, color: '#172554' } as any, dnaSequence: '...', parentId: 'anc_A1b_t2' };
+
+// B1a (Striped) -> B1a_1 (Orange)
+const sp_B1a_1_T1: Species = { id: 'anc_B1a_1_t1', code: 'ORA', name: 'Orang', timePeriod: TimePeriod.RECENT, morphology: { ...morph_B1a_T2, color: '#c2410c' } as any, dnaSequence: '...', parentId: 'anc_B1a_t2' };
+
+// B1b (Spotted) -> B1b_1 (Yellow)
+const sp_B1b_1_T1: Species = { id: 'anc_B1b_1_t1', code: 'YEL', name: 'Flav', timePeriod: TimePeriod.RECENT, morphology: { ...morph_B1b_T2, color: '#a16207' } as any, dnaSequence: '...', parentId: 'anc_B1b_t2' };
+
+// B2a (No Tail) -> B2a_1 (Pink)
+const sp_B2a_1_T1: Species = { id: 'anc_B2a_1_t1', code: 'ROS', name: 'Rosa', timePeriod: TimePeriod.RECENT, morphology: { ...morph_B2a_T2, color: '#be185d' } as any, dnaSequence: '...', parentId: 'anc_B2a_t2' };
+
+// --- T0: CONTEMPORARY (10 Tips) ---
+
+// From A1a_1 (Purple Triangle)
+const tip_1: Species = { id: 'tip_1', code: 'VIO', name: 'Violet', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_A1a_1_T1.morphology, size: 50 }, dnaSequence: generateDNA({...sp_A1a_1_T1.morphology}), parentId: 'anc_A1a_1_t1' };
+const tip_2: Species = { id: 'tip_2', code: 'IND', name: 'Indigo', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_A1a_1_T1.morphology, size: 55, pattern: 'striped' }, dnaSequence: generateDNA({...sp_A1a_1_T1.morphology, pattern: 'striped'}), parentId: 'anc_A1a_1_t1' };
+
+// From A1b_1 (Dark Blue Segmented)
+const tip_3: Species = { id: 'tip_3', code: 'DEE', name: 'Deep', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_A1b_1_T1.morphology, size: 45 }, dnaSequence: generateDNA({...sp_A1b_1_T1.morphology}), parentId: 'anc_A1b_1_t1' };
+const tip_4: Species = { id: 'tip_4', code: 'ABY', name: 'Abyss', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_A1b_1_T1.morphology, size: 60, hasTail: false }, dnaSequence: generateDNA({...sp_A1b_1_T1.morphology, hasTail: false}), parentId: 'anc_A1b_1_t1' };
+
+// From B1a_1 (Orange Striped 4-leg)
+const tip_5: Species = { id: 'tip_5', code: 'TIG', name: 'Tiger', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_B1a_1_T1.morphology, size: 55 }, dnaSequence: generateDNA({...sp_B1a_1_T1.morphology}), parentId: 'anc_B1a_1_t1' };
+const tip_6: Species = { id: 'tip_6', code: 'CAT', name: 'Cat', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_B1a_1_T1.morphology, size: 30, headShape: 'round' }, dnaSequence: generateDNA({...sp_B1a_1_T1.morphology, headShape: 'round'}), parentId: 'anc_B1a_1_t1' };
+
+// From B1b_1 (Yellow Spotted 4-leg)
+const tip_7: Species = { id: 'tip_7', code: 'LEO', name: 'Leopard', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_B1b_1_T1.morphology, size: 65 }, dnaSequence: generateDNA({...sp_B1b_1_T1.morphology}), parentId: 'anc_B1b_1_t1' };
+const tip_8: Species = { id: 'tip_8', code: 'JAG', name: 'Jaguar', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_B1b_1_T1.morphology, size: 70, bodySegments: 2 }, dnaSequence: generateDNA({...sp_B1b_1_T1.morphology, bodySegments: 2}), parentId: 'anc_B1b_1_t1' };
+
+// From B2a_1 (Pink No-tail 2-leg)
+const tip_9: Species = { id: 'tip_9', code: 'FLA', name: 'Flamingo', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_B2a_1_T1.morphology, size: 40 }, dnaSequence: generateDNA({...sp_B2a_1_T1.morphology}), parentId: 'anc_B2a_1_t1' };
+// Fix: Added 'darkpink' mapping in generateDNA to match this
+const tip_10: Species = { id: 'tip_10', code: 'STR', name: 'Ostrich', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_B2a_1_T1.morphology, size: 80, color: '#831843' }, dnaSequence: generateDNA({...sp_B2a_1_T1.morphology, color: 'darkpink'}), parentId: 'anc_B2a_1_t1' };
+
+
+export const INITIAL_SPECIES = [
+  sp_Root, 
+  sp_A_T4, sp_B_T4,
+  sp_A1_T3, sp_B1_T3, sp_B2_T3,
+  sp_A1a_T2, sp_A1b_T2, sp_B1a_T2, sp_B1b_T2, sp_B2a_T2,
+  sp_A1a_1_T1, sp_A1b_1_T1, sp_B1a_1_T1, sp_B1b_1_T1, sp_B2a_1_T1,
+  tip_1, tip_2, tip_3, tip_4, tip_5, tip_6, tip_7, tip_8, tip_9, tip_10
+];

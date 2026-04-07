@@ -1,0 +1,5 @@
+{
+  "name": "Chrono-Phylogenetics",
+  "description": "Un juego de reconstrucción filogenética interactivo con múltiples niveles de complejidad: morfología, registro fósil, paleoecología y metabarcoding.",
+  "requestFramePermissions": []
+}

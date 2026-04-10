@@ -6,28 +6,30 @@ interface CreatureProps {
   version: GameVersion;
   size?: number;
   selected?: boolean;
+  status?: 'correct' | 'incorrect' | 'pending';
+  theme?: 'dark' | 'light';
   onClick?: (e: React.MouseEvent) => void;
 }
 
-const Barcode: React.FC<{ dna: string, size: number }> = ({ dna, size }) => {
+const Barcode: React.FC<{ dna: string, size: number, theme?: 'dark' | 'light' }> = ({ dna, size, theme }) => {
   const colors = dna.split('').map((char) => {
-    if (char === 'A') return 'bg-rose-900';
-    if (char === 'T') return 'bg-blue-900';
-    if (char === 'C') return 'bg-emerald-900';
-    if (char === 'G') return 'bg-yellow-900';
-    return 'bg-slate-700';
+    if (char === 'A') return 'bg-rose-500';
+    if (char === 'T') return 'bg-sky-400';
+    if (char === 'C') return 'bg-emerald-400';
+    if (char === 'G') return 'bg-amber-400';
+    return 'bg-slate-500';
   });
 
   return (
-    <div className="flex flex-col gap-[1px] p-1 bg-black/50 border border-slate-700 rounded" style={{ width: size, height: size }}>
+    <div className={`flex flex-col gap-[1px] p-1 ${theme === 'dark' ? 'bg-black/50' : 'bg-white/50'} border ${theme === 'dark' ? 'border-slate-700' : 'border-slate-200'} rounded`} style={{ width: size, height: size }}>
       {colors.map((colorClass, idx) => (
-        <div key={idx} className={`w-full flex-1 ${colorClass} opacity-80`} />
+        <div key={idx} className={`w-full flex-1 ${colorClass} shadow-[inset_0_1px_1px_rgba(255,255,255,0.2)]`} />
       ))}
     </div>
   );
 };
 
-const PixelAlien: React.FC<{ species: Species, size: number }> = ({ species, size }) => {
+const PixelAlien: React.FC<{ species: Species, size: number, theme?: 'dark' | 'light' }> = ({ species, size, theme }) => {
   const { morphology } = species;
   
   const pixels = useMemo(() => {
@@ -86,31 +88,35 @@ const PixelAlien: React.FC<{ species: Species, size: number }> = ({ species, siz
             })
         ))}
       </g>
-      <g fill="#ffffff"><rect x={(5-1)*pixelSize} y={1.5*pixelSize} width={pixelSize} height={pixelSize} /><rect x={(6+1)*pixelSize} y={1.5*pixelSize} width={pixelSize} height={pixelSize} /></g>
+      <g fill={theme === 'dark' ? '#ffffff' : '#000000'}><rect x={(5-1)*pixelSize} y={1.5*pixelSize} width={pixelSize} height={pixelSize} /><rect x={(6+1)*pixelSize} y={1.5*pixelSize} width={pixelSize} height={pixelSize} /></g>
     </svg>
   );
 };
 
-export const Creature: React.FC<CreatureProps> = ({ species, version, size = 50, selected, onClick }) => {
+export const Creature: React.FC<CreatureProps> = ({ species, version, size = 50, selected, status = 'pending', theme = 'dark', onClick }) => {
   const isBarcodeMode = version === GameVersion.V4_METABARCODING;
+
+  let statusClasses = '';
+  if (status === 'correct') statusClasses = theme === 'dark' ? 'bg-emerald-900/40 border-emerald-500 shadow-[0_0_15px_rgba(16,185,129,0.3)]' : 'bg-emerald-50 border-emerald-500 shadow-[0_0_15px_rgba(16,185,129,0.2)]';
+  if (status === 'incorrect') statusClasses = theme === 'dark' ? 'bg-rose-900/40 border-rose-500 shadow-[0_0_15px_rgba(244,63,94,0.3)]' : 'bg-rose-50 border-rose-500 shadow-[0_0_15px_rgba(244,63,94,0.2)]';
 
   return (
     <div 
       className={`
         relative flex flex-col items-center justify-center p-2 rounded cursor-pointer transition-all duration-200
         ${selected 
-            ? 'bg-slate-800 ring-2 ring-cyan-400 shadow-[0_0_15px_rgba(34,211,238,0.3)] z-50 scale-110' 
-            : 'bg-slate-900/80 hover:bg-slate-800 border border-slate-700/50 shadow-sm hover:shadow-cyan-900/20'
+            ? (theme === 'dark' ? 'bg-slate-800 ring-2 ring-cyan-400 shadow-[0_0_15px_rgba(34,211,238,0.3)]' : 'bg-white ring-2 ring-cyan-500 shadow-[0_0_15px_rgba(6,182,212,0.3)]') + ' z-50 scale-110' 
+            : status !== 'pending' ? statusClasses : (theme === 'dark' ? 'bg-slate-900/80 hover:bg-slate-800 border-slate-700/50' : 'bg-white hover:bg-slate-50 border-slate-200') + ' border shadow-sm hover:shadow-cyan-900/20'
         }
       `}
       style={{ width: size + 16, height: size + 32 }}
       onClick={onClick}
     >
       <div className="flex-1 flex items-center justify-center">
-        {isBarcodeMode ? <Barcode dna={species.dnaSequence} size={size * 0.9} /> : <PixelAlien species={species} size={size} />}
+        {isBarcodeMode ? <Barcode dna={species.dnaSequence} size={size * 0.9} theme={theme} /> : <PixelAlien species={species} size={size} theme={theme} />}
       </div>
       
-      <span className={`text-[9px] font-mono font-bold px-1.5 py-0.5 rounded mt-2 border ${selected ? 'bg-cyan-950 text-cyan-300 border-cyan-700' : 'bg-slate-950 text-slate-500 border-slate-800'}`}>
+      <span className={`text-[9px] font-mono font-bold px-1.5 py-0.5 rounded mt-2 border ${selected ? (theme === 'dark' ? 'bg-cyan-950 text-cyan-300 border-cyan-700' : 'bg-cyan-50 text-cyan-600 border-cyan-200') : (theme === 'dark' ? 'bg-slate-950 text-slate-500 border-slate-800' : 'bg-slate-50 text-slate-400 border-slate-200')}`}>
         {species.code}
       </span>
 

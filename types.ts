@@ -41,6 +41,12 @@ export interface Species {
   parentId?: string | null; // The "Truth" parent
 }
 
+export enum GameDifficulty {
+  EASY = 'easy',
+  MEDIUM = 'medium',
+  HARD = 'hard'
+}
+
 export interface NodePosition {
   x: number;
   y: number;
@@ -55,17 +61,21 @@ export interface HypotheticalNode {
 export interface TreeLink {
   parentId: string;
   childId: string;
+  status?: 'correct' | 'incorrect' | 'pending';
 }
 
 export interface GameState {
   version: GameVersion;
+  difficulty: GameDifficulty;
   score: number;
   message: string;
   placedNodes: Record<string, NodePosition>; // speciesId -> {x, y}
   hypotheticalNodes: Record<string, NodePosition>; // userCreatedId -> {x, y}
+  nodeStatuses: Record<string, 'correct' | 'incorrect' | 'pending'>;
   links: TreeLink[];
   selectedSpeciesId: string | null;
   selectedHypothesisId: string | null;
+  selectedIds: string[];
   speciesList: Species[];
   environments: Environment[];
 }

@@ -1,101 +1,378 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { GameVersion, GameState, Species, TimePeriod, NodePosition, TreeLink, HypotheticalNode } from './types';
+import { GameVersion, GameDifficulty, GameState, Species, TimePeriod, NodePosition, TreeLink } from './types';
 import { INITIAL_SPECIES, ENVIRONMENTS } from './constants';
 import { Creature } from './components/Creature';
 import { CheatSheet } from './components/CheatSheet';
-import { getPhylogenyFeedback } from './services/geminiService';
 import { generateNewickString } from './utils';
+import { Language, translations } from './translations';
 
 export default function App() {
+  const [language, setLanguage] = useState<Language>(() => {
+    const saved = localStorage.getItem('chrono-gen-lang');
+    return (saved as Language) || 'es';
+  });
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+    const saved = localStorage.getItem('chrono-gen-theme');
+    return (saved as 'dark' | 'light') || 'dark';
+  });
+  const [showSplash, setShowSplash] = useState(true);
+  const [hPressCount, setHPressCount] = useState(0);
+  const [showSecretButtons, setShowSecretButtons] = useState(false);
+
+  const t = translations[language];
+
   const [gameState, setGameState] = useState<GameState>({
     version: GameVersion.V1_MORPHOLOGY,
+    difficulty: GameDifficulty.MEDIUM,
     score: 0,
-    message: "Inicializando sistema de reconstrucción...",
+    message: t.initMsg,
     placedNodes: {},
     hypotheticalNodes: {},
+    nodeStatuses: {},
     links: [],
     selectedSpeciesId: null,
     selectedHypothesisId: null,
+    selectedIds: [],
     speciesList: INITIAL_SPECIES,
     environments: ENVIRONMENTS
   });
 
-  const [aiFeedback, setAiFeedback] = useState<string>("");
-  const [isLoadingAi, setIsLoadingAi] = useState(false);
-  const [isAiEnabled, setIsAiEnabled] = useState(true);
   const [activeSpecies, setActiveSpecies] = useState<Species[]>([]);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(window.innerWidth > 768);
   const [showCheatSheet, setShowCheatSheet] = useState(false);
   const [copiedNewick, setCopiedNewick] = useState(false);
-  
-  // Zoom state
-  const [zoom, setZoom] = useState(1);
-
+  const [hasDragged, setHasDragged] = useState(false);
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [zoomX, setZoomX] = useState(1);
+  const [zoomY, setZoomY] = useState(1);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Filter species based on version complexity
+  const [draggingNode, setDraggingNode] = useState<{ id: string, type: 'species' | 'hypothesis' } | null>(null);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() === 'h') {
+        setHPressCount(prev => {
+          const next = prev + 1;
+          if (next >= 5) {
+            setShowSecretButtons(true);
+            return 0;
+          }
+          return next;
+        });
+      } else {
+        setHPressCount(0);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem('chrono-gen-lang', language);
+  }, [language]);
+
+  useEffect(() => {
+    localStorage.setItem('chrono-gen-theme', theme);
+    if (theme === 'dark') {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+  }, [theme]);
+
+  // Filter species based on version complexity and difficulty
   useEffect(() => {
     let filtered: Species[] = [];
+    const extant = INITIAL_SPECIES.filter(s => s.timePeriod === TimePeriod.CONTEMPORARY);
+    
+    let count = 10;
+    if (gameState.difficulty === GameDifficulty.EASY) count = 4;
+    if (gameState.difficulty === GameDifficulty.MEDIUM) count = 10;
+    if (gameState.difficulty === GameDifficulty.HARD) count = 20;
+
+    const selectedExtant = extant.slice(0, count);
 
     if (gameState.version === GameVersion.V1_MORPHOLOGY || gameState.version === GameVersion.V4_METABARCODING) {
-        // Only Contemporary
-        filtered = INITIAL_SPECIES.filter(s => s.timePeriod === TimePeriod.CONTEMPORARY);
+        filtered = selectedExtant;
     } else if (gameState.version === GameVersion.V2_FOSSILS) {
-        // V2: Contemporary + Random subset of fossils from Truth Tree
-        // We select specific "Key Fossils" to ensure the game is playable but incomplete.
-        // Selecting ~50% of the past nodes.
-        const keyFossils = [
-            'root',          // T-5
-            'anc_A_t4',      // T-4
-            'anc_B1_t3',     // T-3
-            'anc_A1a_t2',    // T-2
-            'anc_B2a_t2',    // T-2
-            'anc_B1b_1_t1',  // T-1
-            'anc_A1b_1_t1'   // T-1
-        ];
-        
-        filtered = INITIAL_SPECIES.filter(s => 
-            s.timePeriod === TimePeriod.CONTEMPORARY || 
-            keyFossils.includes(s.id)
-        );
+        // For fossils, we need the ancestors of the selected extant species
+        const ancestorIds = new Set<string>();
+        selectedExtant.forEach(s => {
+            let curr = s;
+            while(curr.parentId) {
+                ancestorIds.add(curr.parentId);
+                const parent = INITIAL_SPECIES.find(p => p.id === curr.parentId);
+                if (!parent) break;
+                curr = parent;
+            }
+        });
+        filtered = INITIAL_SPECIES.filter(s => selectedExtant.some(e => e.id === s.id) || ancestorIds.has(s.id));
     }
 
-    setActiveSpecies(filtered);
+    // Shuffle species
+    const shuffled = [...filtered].sort(() => Math.random() - 0.5);
+    setActiveSpecies(shuffled);
     
-    // Reset board
     setGameState(prev => ({
       ...prev,
       placedNodes: {},
       hypotheticalNodes: {},
+      nodeStatuses: {},
       links: [],
       selectedSpeciesId: null,
       selectedHypothesisId: null,
       message: getIntroMessage(prev.version)
     }));
-    setAiFeedback("");
-    setZoom(1);
-  }, [gameState.version]);
+    setZoomX(1);
+    setZoomY(1);
+    setShowSuccessModal(false);
+  }, [gameState.version, gameState.difficulty, language]);
 
   const getIntroMessage = (v: GameVersion) => {
     switch(v) {
-      case GameVersion.V1_MORPHOLOGY: return "MODO 1: Reconstrucción Cladística. Usa nodos hipotéticos para agrupar especies.";
-      case GameVersion.V2_FOSSILS: return "MODO 2: Registro Fósil Incompleto. Conecta especies y fósiles en el tiempo correcto.";
-      case GameVersion.V4_METABARCODING: return "MODO 4: ADN. Agrupa especies por similitud genética usando nodos hipotéticos.";
+      case GameVersion.V1_MORPHOLOGY: return t.mode1;
+      case GameVersion.V2_FOSSILS: return t.mode2;
+      case GameVersion.V4_METABARCODING: return t.mode4;
       default: return "";
     }
   };
 
-  // --- Interaction Handlers ---
-
-  const handleZoom = (delta: number) => {
-    setZoom(prev => Math.min(Math.max(prev + delta, 0.5), 2.5));
+  const handlePlaceAll = () => {
+    const newPlacedNodes: Record<string, NodePosition> = {};
+    activeSpecies.forEach((s, i) => {
+      // Arrange in a grid or random positions
+      const cols = Math.ceil(Math.sqrt(activeSpecies.length));
+      const x = 100 + (i % cols) * 150;
+      const y = 100 + Math.floor(i / cols) * 150;
+      newPlacedNodes[s.id] = { x, y };
+    });
+    setGameState(prev => ({
+      ...prev,
+      placedNodes: newPlacedNodes,
+      message: t.speciesPlaced
+    }));
   };
 
-  const handleResetZoom = () => setZoom(1);
+  const handleAutoSolve = () => {
+    const newPlacedNodes: Record<string, NodePosition> = {};
+    const newHypotheticalNodes: Record<string, NodePosition> = {};
+    const newLinks: TreeLink[] = [];
+    
+    // Track all nodes involved in the tree
+    const involvedNodeIds = new Set<string>();
+    activeSpecies.forEach(s => {
+      involvedNodeIds.add(s.id);
+      let curr = s;
+      while (curr.parentId) {
+        involvedNodeIds.add(curr.parentId);
+        const parent = INITIAL_SPECIES.find(p => p.id === curr.parentId);
+        if (!parent) break;
+        curr = parent;
+      }
+    });
+
+    // Group nodes by level for positioning
+    const levels: Record<number, string[]> = {};
+    involvedNodeIds.forEach(id => {
+      const species = INITIAL_SPECIES.find(s => s.id === id);
+      if (species) {
+        const level = Math.abs(species.timePeriod);
+        if (!levels[level]) levels[level] = [];
+        levels[level].push(id);
+      }
+    });
+
+    // Position nodes
+    Object.entries(levels).forEach(([levelStr, ids]) => {
+      const level = parseInt(levelStr);
+      ids.forEach((id, i) => {
+        const pos = {
+          x: 100 + (i * 150),
+          y: 100 + (level * 150)
+        };
+        
+        if (activeSpecies.some(s => s.id === id)) {
+          newPlacedNodes[id] = pos;
+        } else {
+          newHypotheticalNodes[id] = pos;
+        }
+      });
+    });
+
+    // Create links
+    involvedNodeIds.forEach(id => {
+      const species = INITIAL_SPECIES.find(s => s.id === id);
+      if (species && species.parentId && involvedNodeIds.has(species.parentId)) {
+        newLinks.push({ 
+          parentId: species.parentId, 
+          childId: id, 
+          status: 'correct' 
+        });
+      }
+    });
+
+    setGameState(prev => ({
+      ...prev,
+      placedNodes: newPlacedNodes,
+      hypotheticalNodes: newHypotheticalNodes,
+      links: newLinks,
+      message: t.excellentDeduction
+    }));
+  };
+
+  const handleTidyTree = () => {
+    const allNodeIds = [
+      ...Object.keys(gameState.placedNodes),
+      ...Object.keys(gameState.hypotheticalNodes)
+    ];
+    if (allNodeIds.length === 0) return;
+
+    const childrenMap: Record<string, string[]> = {};
+    const parentMap: Record<string, string> = {};
+
+    allNodeIds.forEach(id => {
+      childrenMap[id] = gameState.links.filter(l => l.parentId === id).map(l => l.childId);
+      const parentLink = gameState.links.find(l => l.childId === id);
+      if (parentLink) parentMap[id] = parentLink.parentId;
+    });
+
+    const roots = allNodeIds.filter(id => !parentMap[id]);
+    const newPositions: Record<string, NodePosition> = {};
+    const horizontalSpacing = 140;
+    const verticalSpacing = 160;
+
+    const memoWidth: Record<string, number> = {};
+    const getSubtreeWidth = (id: string): number => {
+      if (memoWidth[id]) return memoWidth[id];
+      const children = childrenMap[id] || [];
+      if (children.length === 0) return horizontalSpacing;
+      const width = children.reduce((acc, child) => acc + getSubtreeWidth(child), 0);
+      memoWidth[id] = Math.max(width, horizontalSpacing);
+      return memoWidth[id];
+    };
+
+    const nodeHeights: Record<string, number> = {};
+    const getNodeHeight = (id: string): number => {
+      if (nodeHeights[id] !== undefined) return nodeHeights[id];
+      
+      const species = INITIAL_SPECIES.find(s => s.id === id);
+      if (species) {
+        nodeHeights[id] = Math.abs(species.timePeriod);
+        return nodeHeights[id];
+      }
+      
+      const children = childrenMap[id] || [];
+      if (children.length === 0) return 1;
+      
+      const maxHeight = Math.max(...children.map(child => getNodeHeight(child)));
+      nodeHeights[id] = maxHeight + 1;
+      return nodeHeights[id];
+    };
+
+    const positionNode = (id: string, xStart: number) => {
+      const width = getSubtreeWidth(id);
+      const children = childrenMap[id] || [];
+      
+      const y = getNodeHeight(id) * verticalSpacing + 100;
+      
+      newPositions[id] = { x: xStart + width / 2, y };
+
+      let childX = xStart;
+      children.forEach(child => {
+        positionNode(child, childX);
+        childX += getSubtreeWidth(child);
+      });
+    };
+
+    let currentX = 100;
+    roots.sort().forEach(root => {
+      positionNode(root, currentX);
+      currentX += getSubtreeWidth(root) + horizontalSpacing;
+    });
+
+    setGameState(prev => {
+      const nextPlaced = { ...prev.placedNodes };
+      const nextHypo = { ...prev.hypotheticalNodes };
+      Object.entries(newPositions).forEach(([id, pos]) => {
+        if (nextPlaced[id]) nextPlaced[id] = pos;
+        if (nextHypo[id]) nextHypo[id] = pos;
+      });
+      return { ...prev, placedNodes: nextPlaced, hypotheticalNodes: nextHypo };
+    });
+  };
+
+  const handleSaveSession = () => {
+    localStorage.setItem('chrono-gen-session', JSON.stringify(gameState));
+    setGameState(prev => ({ ...prev, message: t.sessionSaved }));
+  };
+
+  const handleParsimony = () => {
+    setGameState(prev => {
+        let currentLinks = [...prev.links];
+        let currentHypo = { ...prev.hypotheticalNodes };
+        let changed = true;
+        let removedCount = 0;
+
+        while (changed) {
+            changed = false;
+            const hypoIds = Object.keys(currentHypo);
+            
+            for (const id of hypoIds) {
+                const children = currentLinks.filter(l => l.parentId === id);
+                const parentLink = currentLinks.find(l => l.childId === id);
+
+                // Case 1: No children - useless node
+                if (children.length === 0) {
+                    currentLinks = currentLinks.filter(l => l.childId !== id);
+                    delete currentHypo[id];
+                    removedCount++;
+                    changed = true;
+                    break;
+                }
+
+                // Case 2: Exactly one child and one parent - redundant intermediate
+                if (children.length === 1 && parentLink) {
+                    const childId = children[0].childId;
+                    const parentId = parentLink.parentId;
+
+                    // Bypass: Connect parent directly to child
+                    currentLinks = currentLinks.filter(l => l.parentId !== id && l.childId !== id);
+                    currentLinks.push({ parentId, childId });
+                    
+                    delete currentHypo[id];
+                    removedCount++;
+                    changed = true;
+                    break;
+                }
+            }
+        }
+
+        return {
+            ...prev,
+            links: currentLinks,
+            hypotheticalNodes: currentHypo,
+            message: removedCount > 0 ? `${t.parsimony}: ${removedCount} nodos eliminados` : prev.message
+        };
+    });
+  };
+
+  const handleLoadSession = () => {
+    const saved = localStorage.getItem('chrono-gen-session');
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      setGameState(parsed);
+      setGameState(prev => ({ ...prev, message: t.sessionLoaded }));
+    } else {
+      setGameState(prev => ({ ...prev, message: t.noSession }));
+    }
+  };
+
+  const handleZoomX = (delta: number) => setZoomX(prev => Math.min(Math.max(prev + delta, 0.5), 3));
+  const handleZoomY = (delta: number) => setZoomY(prev => Math.min(Math.max(prev + delta, 0.5), 3));
+  const handleResetZoom = () => { setZoomX(1); setZoomY(1); };
 
   const handleCopyNewick = () => {
-    // Need to merge active species and hypothetical nodes to generate newick
-    // This is a simplified call, actual Newick might need more logic for hypo nodes
     const newick = generateNewickString(activeSpecies, gameState.links);
     navigator.clipboard.writeText(newick).then(() => {
         setCopiedNewick(true);
@@ -105,110 +382,226 @@ export default function App() {
 
   const handleAddHypothesisNode = () => {
       const id = `hypo_${Date.now()}`;
-      // Place in center of current view roughly
       setGameState(prev => ({
           ...prev,
-          hypotheticalNodes: {
-              ...prev.hypotheticalNodes,
-              [id]: { x: 400, y: 300 }
-          }
+          hypotheticalNodes: { ...prev.hypotheticalNodes, [id]: { x: 400, y: 300 } }
       }));
   };
 
-  // Generic selection handler for both Species and Hypothesis Nodes
-  const handleSelection = (id: string, type: 'species' | 'hypothesis') => {
-      // Current selection
+  const handleSelection = (id: string, type: 'species' | 'hypothesis', e?: React.MouseEvent) => {
+      if (hasDragged) return;
       const currentId = gameState.selectedSpeciesId || gameState.selectedHypothesisId;
       
+      // Handle multi-selection with Shift/Ctrl
+      if (e && (e.shiftKey || e.ctrlKey || e.metaKey)) {
+          setGameState(prev => {
+              const isSelected = prev.selectedIds.includes(id);
+              const nextSelected = isSelected 
+                ? prev.selectedIds.filter(sid => sid !== id)
+                : [...prev.selectedIds, id];
+              return { ...prev, selectedIds: nextSelected };
+          });
+          return;
+      }
+
       if (currentId === id) {
-          // Deselect
-          setGameState(prev => ({ ...prev, selectedSpeciesId: null, selectedHypothesisId: null, message: "Selección cancelada." }));
+          setGameState(prev => ({ ...prev, selectedSpeciesId: null, selectedHypothesisId: null, selectedIds: [], message: t.selectionCanceled }));
           return;
       }
 
       if (!currentId) {
-          // Select first node
           if (type === 'species') {
              setGameState(prev => ({ 
                  ...prev, 
                  selectedSpeciesId: id, 
                  selectedHypothesisId: null,
-                 message: prev.placedNodes[id] 
-                    ? "Especie seleccionada. Haz clic en otra para conectar o en el fondo para mover." 
-                    : "Especie seleccionada. Haz clic en la pizarra para colocarla."
+                 selectedIds: [id],
+                 message: prev.placedNodes[id] ? t.speciesSelectedPlaced : t.speciesSelectedNotPlaced
              }));
           } else {
              setGameState(prev => ({ 
                  ...prev, 
                  selectedHypothesisId: id, 
                  selectedSpeciesId: null,
-                 message: "Nodo hipotético seleccionado. Conecta descendientes o mueve."
+                 selectedIds: [id],
+                 message: t.hypoSelected
              }));
           }
           return;
       }
 
-      // Connecting two nodes
       const parentId = currentId;
       const childId = id;
-
-      // Prevent self-loop
       if (parentId === childId) return;
 
-      // Validate Dichotomy (Parent max 2 children)
-      const childrenCount = gameState.links.filter(l => l.parentId === parentId).length;
-      if (childrenCount >= 2) {
-          setGameState(prev => ({ ...prev, message: "¡Restricción! Un nodo solo puede tener 2 descendientes.", selectedSpeciesId: null, selectedHypothesisId: null }));
+      // Check if link already exists to DELETE it
+      const existingLinkIndex = gameState.links.findIndex(l => 
+        (l.parentId === parentId && l.childId === childId) || 
+        (l.parentId === childId && l.childId === parentId)
+      );
+
+      if (existingLinkIndex !== -1) {
+          setGameState(prev => ({
+              ...prev,
+              links: prev.links.filter((_, i) => i !== existingLinkIndex),
+              selectedSpeciesId: null,
+              selectedHypothesisId: null,
+              selectedIds: [],
+              message: t.connectionDeleted || "Conexión eliminada"
+          }));
           return;
       }
 
-      // Prevent Child having >1 parent
+      const childrenCount = gameState.links.filter(l => l.parentId === parentId).length;
+      if (childrenCount >= 2) {
+          setGameState(prev => ({ ...prev, message: t.restriction2Desc, selectedSpeciesId: null, selectedHypothesisId: null, selectedIds: [] }));
+          return;
+      }
+
       const existingParent = gameState.links.find(l => l.childId === childId);
       if (existingParent) {
-           setGameState(prev => ({ ...prev, message: "¡Error! Un nodo no puede tener dos ancestros.", selectedSpeciesId: null, selectedHypothesisId: null }));
+           setGameState(prev => ({ ...prev, message: t.error2Anc, selectedSpeciesId: null, selectedHypothesisId: null, selectedIds: [] }));
            return;
       }
 
-      // Add Link
       setGameState(prev => ({
           ...prev,
           links: [...prev.links, { parentId, childId }],
           selectedSpeciesId: null,
           selectedHypothesisId: null,
-          message: "Conexión establecida."
+          selectedIds: [],
+          message: t.connectionEst
       }));
   };
 
   const handleCanvasClick = (e: React.MouseEvent) => {
-    // If a node is selected, move it to this position (or place it if new)
     const rect = containerRef.current?.getBoundingClientRect();
     if (!rect) return;
-    const x = (e.clientX - rect.left) / zoom;
-    const y = (e.clientY - rect.top) / zoom;
+    const x = (e.clientX - rect.left) / zoomX;
+    const y = (e.clientY - rect.top) / zoomY;
 
     if (gameState.selectedSpeciesId) {
-        // Move or Place Species
-        // We remove the check for existing placement to allow new placements from sidebar
-        setGameState(prev => ({
-            ...prev,
-            placedNodes: { ...prev.placedNodes, [prev.selectedSpeciesId!]: { x, y } },
-            selectedSpeciesId: null,
-            message: "Especie colocada."
-        }));
+        // Only allow placing if it's NOT already on the board
+        const isAlreadyPlaced = !!gameState.placedNodes[gameState.selectedSpeciesId];
+        if (!isAlreadyPlaced) {
+            setGameState(prev => ({
+                ...prev,
+                placedNodes: { ...prev.placedNodes, [prev.selectedSpeciesId!]: { x, y } },
+                selectedSpeciesId: null,
+                message: t.speciesPlaced
+            }));
+        } else {
+            // If already placed, clicking the canvas just deselects
+            setGameState(prev => ({ 
+                ...prev, 
+                selectedSpeciesId: null, 
+                selectedHypothesisId: null, 
+                selectedIds: [] 
+            }));
+        }
     } else if (gameState.selectedHypothesisId) {
-        // Move Hypothesis Node
+        // Hypothesis nodes are always "placed" when created, so clicking canvas deselects
+        setGameState(prev => ({ 
+            ...prev, 
+            selectedSpeciesId: null, 
+            selectedHypothesisId: null, 
+            selectedIds: [] 
+        }));
+    } else if (gameState.version === GameVersion.V1_MORPHOLOGY) {
+        const id = `hypo_${Date.now()}`;
         setGameState(prev => ({
             ...prev,
-            hypotheticalNodes: { ...prev.hypotheticalNodes, [prev.selectedHypothesisId!]: { x, y } },
-            selectedHypothesisId: null
+            hypotheticalNodes: { ...prev.hypotheticalNodes, [id]: { x, y } }
         }));
     }
   };
 
-  // --- Validation Logic ---
+  const handleMouseDown = (id: string, type: 'species' | 'hypothesis', e: React.MouseEvent) => {
+    e.stopPropagation();
+    setHasDragged(false);
+    setDraggingNode({ id, type });
+  };
+
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (!draggingNode) return;
+    setHasDragged(true);
+    const rect = containerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const x = (e.clientX - rect.left) / zoomX;
+    const y = (e.clientY - rect.top) / zoomY;
+
+    setGameState(prev => {
+      const dx = x - (prev.placedNodes[draggingNode.id]?.x || prev.hypotheticalNodes[draggingNode.id]?.x || 0);
+      const dy = y - (prev.placedNodes[draggingNode.id]?.y || prev.hypotheticalNodes[draggingNode.id]?.y || 0);
+
+      const nextPlaced = { ...prev.placedNodes };
+      const nextHypo = { ...prev.hypotheticalNodes };
+
+      // If the dragged node is part of a selection, move all selected nodes
+      if (prev.selectedIds.includes(draggingNode.id)) {
+          prev.selectedIds.forEach(sid => {
+              if (nextPlaced[sid]) {
+                  nextPlaced[sid] = { x: nextPlaced[sid].x + dx, y: nextPlaced[sid].y + dy };
+              } else if (nextHypo[sid]) {
+                  nextHypo[sid] = { x: nextHypo[sid].x + dx, y: nextHypo[sid].y + dy };
+              }
+          });
+      } else {
+          // Otherwise just move the dragged node
+          if (draggingNode.type === 'species') {
+            nextPlaced[draggingNode.id] = { x, y };
+          } else {
+            nextHypo[draggingNode.id] = { x, y };
+          }
+      }
+
+      return { ...prev, placedNodes: nextPlaced, hypotheticalNodes: nextHypo };
+    });
+  };
+
+  const handleMouseUp = () => {
+    setDraggingNode(null);
+    // Reset hasDragged after a short delay to allow onClick to check it
+    setTimeout(() => setHasDragged(false), 50);
+  };
+
+  const handleDeleteHypothesis = (id: string) => {
+    setGameState(prev => {
+        const n = {...prev.hypotheticalNodes};
+        delete n[id];
+        return { 
+            ...prev, 
+            hypotheticalNodes: n, 
+            links: prev.links.filter(l => l.parentId !== id && l.childId !== id) 
+        };
+    });
+  };
+
+  const handleDoubleClick = (id: string, type: 'species' | 'hypothesis') => {
+      setGameState(prev => {
+          const nextPlaced = { ...prev.placedNodes };
+          const nextHypo = { ...prev.hypotheticalNodes };
+          
+          if (type === 'species') {
+              delete nextPlaced[id];
+          } else {
+              delete nextHypo[id];
+          }
+
+          return {
+              ...prev,
+              placedNodes: nextPlaced,
+              hypotheticalNodes: nextHypo,
+              links: prev.links.filter(l => l.parentId !== id && l.childId !== id),
+              selectedIds: prev.selectedIds.filter(sid => sid !== id),
+              selectedSpeciesId: prev.selectedSpeciesId === id ? null : prev.selectedSpeciesId,
+              selectedHypothesisId: prev.selectedHypothesisId === id ? null : prev.selectedHypothesisId,
+              message: type === 'species' ? t.speciesReturned : t.hypoDeleted
+          };
+      });
+  };
 
   const findTrueAncestor = (speciesId: string): string[] => {
-      // Returns a list of all ancestor IDs from the truth tree
       let ancestors: string[] = [];
       let current = INITIAL_SPECIES.find(s => s.id === speciesId);
       while(current && current.parentId) {
@@ -220,15 +613,10 @@ export default function App() {
 
   const getCommonTruthAncestor = (speciesIds: string[]): string | null => {
       if (speciesIds.length < 2) return null;
-      
       const ancestorLists = speciesIds.map(id => [id, ...findTrueAncestor(id)]);
-      
-      // Find intersection
       const firstList = ancestorLists[0];
       for (const ancestor of firstList) {
-          if (ancestorLists.every(list => list.includes(ancestor))) {
-              return ancestor; // First common one found (closest)
-          }
+          if (ancestorLists.every(list => list.includes(ancestor))) return ancestor;
       }
       return null;
   };
@@ -236,120 +624,126 @@ export default function App() {
   const validateTree = () => {
     let score = 0;
     let errors: string[] = [];
+    const updatedLinks = [...gameState.links];
+    const newNodeStatuses: Record<string, 'correct' | 'incorrect' | 'pending'> = {};
 
-    // Simple recursion limiter to prevent infinite loops if user makes a cycle (though UI tries to prevent)
+    // Initialize all placed nodes as pending
+    Object.keys(gameState.placedNodes).forEach(id => newNodeStatuses[id] = 'pending');
+    Object.keys(gameState.hypotheticalNodes).forEach(id => newNodeStatuses[id] = 'pending');
+
     const getNodeDescendants = (nodeId: string, visited = new Set<string>()): string[] => {
         if (visited.has(nodeId)) return [];
         visited.add(nodeId);
-
         const directChildren: string[] = gameState.links.filter(l => l.parentId === nodeId).map(l => l.childId);
         let leaves: string[] = [];
         directChildren.forEach((child: string) => {
-            if (child.startsWith('hypo_')) {
-                leaves = [...leaves, ...getNodeDescendants(child, visited)];
-            } else {
-                leaves.push(child);
-            }
+            if (child.startsWith('hypo_')) leaves = [...leaves, ...getNodeDescendants(child, visited)];
+            else leaves.push(child);
         });
         return leaves;
     };
 
-    // Iterate over all branch points (nodes with children)
-    const allParentIds: string[] = Array.from(new Set(gameState.links.map(l => l.parentId)));
+    updatedLinks.forEach(link => {
+        const parentId = link.parentId;
+        const childId = link.childId;
+        let isCorrect = false;
 
-    allParentIds.forEach((parentId: string) => {
-        const children: string[] = gameState.links.filter(l => l.parentId === parentId).map(l => l.childId);
-        
-        // CASE 1: Parent is a real Species/Fossil (V2 mostly)
         if (!parentId.startsWith('hypo_')) {
+            // Species to Species connection (Fossil mode)
             const parentSpecies = INITIAL_SPECIES.find(s => s.id === parentId);
-            if (!parentSpecies) return;
-
-            children.forEach((childId: string) => {
-                if (childId.startsWith('hypo_')) {
-                    // Species -> Hypothesis? Valid if Hypothesis represents a clade that evolved from Species.
-                    // Skipping complexity for basic validation
+            const childSpecies = INITIAL_SPECIES.find(s => s.id === childId);
+            if (parentSpecies && childSpecies) {
+                // Ground truth check
+                if (childSpecies.parentId === parentId) {
+                    isCorrect = true;
+                    score += 10;
+                    newNodeStatuses[parentId] = 'correct';
+                    newNodeStatuses[childId] = 'correct';
                 } else {
-                    const childSpecies = INITIAL_SPECIES.find(s => s.id === childId);
-                    if (!childSpecies) return;
-
-                    // Temporal Paradox Check
-                    if (parentSpecies.timePeriod >= childSpecies.timePeriod) { // 0 is contemporary, -5 is ancient
-                         errors.push(`Paradoja: ${childSpecies.code} no puede descender de ${parentSpecies.code}`);
-                         return;
-                    }
-
-                    // Direct Ancestry Check (Allow skipping gaps)
-                    const trueAncestors = findTrueAncestor(childId);
-                    if (trueAncestors.includes(parentId)) {
-                        score += 10;
-                    } else {
-                        errors.push(`${childSpecies.code} no es descendiente de ${parentSpecies.code}`);
-                    }
+                    errors.push(`${childSpecies.code} ${t.noDescendant} ${parentSpecies.code}`);
+                    newNodeStatuses[parentId] = newNodeStatuses[parentId] === 'correct' ? 'correct' : 'incorrect';
+                    newNodeStatuses[childId] = 'incorrect';
                 }
-            });
-        } 
-        // CASE 2: Parent is Hypothetical (V1/V4)
-        else {
+            }
+        } else {
+            // Hypothesis to Species/Hypothesis connection
             const descendants = getNodeDescendants(parentId);
-            if (descendants.length < 2) return; // Need at least 2 to form a clade/group
-
-            // Check if these descendants form a valid Monophyletic group (Clade) in the truth tree
-            const lca = getCommonTruthAncestor(descendants);
-            
-            if (lca) {
-                // If they have a common ancestor, user correctly grouped them!
-                score += 15;
-            } else {
-                errors.push(`Grupo no comparte un ancestro exclusivo.`);
+            if (descendants.length >= 2) {
+                const lcaId = getCommonTruthAncestor(descendants);
+                if (lcaId) {
+                    // If the child is a species, check if it's a direct descendant of the LCA or part of the clade
+                    const childIsSpecies = !childId.startsWith('hypo_');
+                    if (childIsSpecies) {
+                        const trueAncestors = findTrueAncestor(childId);
+                        if (trueAncestors.includes(lcaId)) {
+                            isCorrect = true;
+                            score += 15;
+                            newNodeStatuses[parentId] = 'correct';
+                            newNodeStatuses[childId] = 'correct';
+                        } else {
+                            newNodeStatuses[childId] = 'incorrect';
+                        }
+                    } else {
+                        // Child is another hypothesis, check if its descendants are also under the same LCA
+                        const childDescendants = getNodeDescendants(childId);
+                        const childLca = getCommonTruthAncestor(childDescendants);
+                        if (childLca && (childLca === lcaId || findTrueAncestor(childLca).includes(lcaId))) {
+                            isCorrect = true;
+                            score += 15;
+                            newNodeStatuses[parentId] = 'correct';
+                            newNodeStatuses[childId] = 'correct';
+                        } else {
+                            newNodeStatuses[childId] = 'incorrect';
+                        }
+                    }
+                } else {
+                    errors.push(t.groupNoExclAnc);
+                    newNodeStatuses[parentId] = 'incorrect';
+                }
             }
         }
+        link.status = isCorrect ? 'correct' : 'incorrect';
     });
 
-    if (errors.length === 0 && gameState.links.length > 0) {
-        setGameState(prev => ({ ...prev, message: "¡Estructura filogenética plausible detectada!", score: prev.score + score }));
-        setAiFeedback("Excelente deducción de parentescos.");
-    } else {
-        setGameState(prev => ({ ...prev, message: `Errores detectados: ${errors.slice(0, 1).join(' | ')}` }));
-        if (isAiEnabled) askAiForHelp();
-    }
+    setGameState(prev => {
+        const isPerfect = errors.length === 0 && 
+                         updatedLinks.length > 0 && 
+                         updatedLinks.every(l => l.status === 'correct') &&
+                         activeSpecies.every(s => prev.placedNodes[s.id]);
+
+        if (isPerfect) {
+            setShowSuccessModal(true);
+        }
+
+        return { 
+            ...prev, 
+            links: updatedLinks, 
+            nodeStatuses: newNodeStatuses,
+            message: errors.length === 0 && gameState.links.length > 0 ? t.structurePlausible : `${t.errorsDetected}: ${errors.slice(0, 1).join(' | ')}`,
+            score: prev.score + score 
+        };
+    });
   };
-
-  const askAiForHelp = async () => {
-    if (!isAiEnabled) return;
-    setIsLoadingAi(true);
-    setAiFeedback("Analizando topología...");
-    
-    // Slight delay for effect
-    await new Promise(r => setTimeout(r, 500)); 
-
-    try {
-        const feedback = await getPhylogenyFeedback(gameState.version, gameState.links, activeSpecies, gameState.message);
-        if (isLoadingAi) setAiFeedback(feedback);
-    } catch (e) {
-        setAiFeedback("Error de comunicación.");
-    } finally {
-        setIsLoadingAi(false);
-    }
-  };
-
-  const stopAi = () => {
-      setIsLoadingAi(false);
-      setAiFeedback("AI Detenida.");
-  };
-
-  // --- Render Helpers ---
 
   const renderConnections = () => {
     return gameState.links.map((link, i) => {
-        const p = (gameState.placedNodes[link.parentId] || gameState.hypotheticalNodes[link.parentId]) as NodePosition | undefined;
-        const c = (gameState.placedNodes[link.childId] || gameState.hypotheticalNodes[link.childId]) as NodePosition | undefined;
-        
+        const p = (gameState.placedNodes[link.parentId] || gameState.hypotheticalNodes[link.parentId]);
+        const c = (gameState.placedNodes[link.childId] || gameState.hypotheticalNodes[link.childId]);
         if (!p || !c) return null;
+
+        let strokeClass = 'text-slate-400 dark:text-slate-500';
+        if (link.status === 'correct') strokeClass = 'text-emerald-500';
+        if (link.status === 'incorrect') strokeClass = 'text-rose-500';
+
+        const midX = (p.x + c.x) / 2;
+        const midY = (p.y + c.y) / 2;
+
         return (
             <g key={i}>
-                <line x1={p.x} y1={p.y} x2={c.x} y2={c.y} stroke="#0f172a" strokeWidth="6" strokeLinecap="round" opacity="0.8" />
-                <line x1={p.x} y1={p.y} x2={c.x} y2={c.y} stroke="#94a3b8" strokeWidth="2" markerEnd="url(#arrowhead)" />
+                <line x1={p.x} y1={p.y} x2={c.x} y2={c.y} stroke="currentColor" className={theme === 'dark' ? 'text-slate-950' : 'text-slate-900'} strokeWidth="6" strokeLinecap="round" opacity="0.8" />
+                <line x1={p.x} y1={p.y} x2={c.x} y2={c.y} stroke="currentColor" className={strokeClass} strokeWidth="2" />
+                {/* Arrow at midpoint */}
+                <line x1={p.x} y1={p.y} x2={midX} y2={midY} stroke="transparent" strokeWidth="1" markerEnd="url(#arrowhead)" />
             </g>
         );
     });
@@ -358,44 +752,190 @@ export default function App() {
   const renderTimeGuidelines = () => {
     if (gameState.version !== GameVersion.V2_FOSSILS) return null;
     return (
-        <div className="absolute inset-0 pointer-events-none flex flex-col opacity-20 font-mono text-4xl font-black text-slate-500 select-none">
-            <div className="flex-1 border-b border-slate-700 flex items-center justify-end px-4">T0: CONTEMPORÁNEO</div>
-            <div className="flex-1 border-b border-slate-700 flex items-center justify-end px-4">T-1: PASADO RECIENTE</div>
-            <div className="flex-1 border-b border-slate-700 flex items-center justify-end px-4">T-2: PLEISTOCENO</div>
-            <div className="flex-1 border-b border-slate-700 flex items-center justify-end px-4">T-3: PLIOCENO</div>
-            <div className="flex-1 border-b border-slate-700 flex items-center justify-end px-4">T-4: MIOCENO</div>
-            <div className="flex-1 flex items-center justify-end px-4">T-5: ANCESTRAL</div>
+        <div className={`absolute inset-0 pointer-events-none flex flex-col ${theme === 'dark' ? 'opacity-20' : 'opacity-10'} font-mono text-xl md:text-4xl font-black text-slate-500 select-none`}>
+            <div className={`flex-1 border-b ${theme === 'dark' ? 'border-slate-700' : 'border-slate-300'} flex items-center justify-end px-4`}>{t.t0}</div>
+            <div className={`flex-1 border-b ${theme === 'dark' ? 'border-slate-700' : 'border-slate-300'} flex items-center justify-end px-4`}>{t.t1}</div>
+            <div className={`flex-1 border-b ${theme === 'dark' ? 'border-slate-700' : 'border-slate-300'} flex items-center justify-end px-4`}>{t.t2}</div>
+            <div className={`flex-1 border-b ${theme === 'dark' ? 'border-slate-700' : 'border-slate-300'} flex items-center justify-end px-4`}>{t.t3}</div>
+            <div className={`flex-1 border-b ${theme === 'dark' ? 'border-slate-700' : 'border-slate-300'} flex items-center justify-end px-4`}>{t.t4}</div>
+            <div className="flex-1 flex items-center justify-end px-4">{t.t5}</div>
         </div>
     );
   };
 
+  if (showSplash) {
+    return (
+      <div className={`flex flex-col items-center justify-center h-screen w-full transition-colors duration-500 ${theme === 'dark' ? 'bg-slate-950 text-white' : 'bg-slate-50 text-slate-900'}`}>
+        <div className="max-w-2xl p-8 text-center space-y-8 animate-in fade-in zoom-in duration-700">
+          <h1 className="text-6xl font-black tracking-tighter font-mono">CHRONO<span className="text-cyan-500">.GEN</span></h1>
+          <div className="space-y-4">
+            <p className={`${theme === 'dark' ? 'text-slate-400' : 'text-slate-500'} leading-relaxed`}>{t.splashDesc}</p>
+            <p className="text-xs font-medium text-slate-500 italic">
+              Desarrollado por Rafik Neme para el curso de Biología Evolutiva en la Universidad del Norte.
+            </p>
+          </div>
+          
+          <div className={`${theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-slate-100 border-slate-200'} p-6 rounded-xl border text-left space-y-4`}>
+            <h3 className="font-bold uppercase text-xs tracking-widest text-cyan-500">{t.instructions}</h3>
+            <ul className="space-y-2 text-sm font-mono">
+              <li>{t.step1}</li>
+              <li>{t.step2}</li>
+              <li>{t.step3}</li>
+              <li>{t.step4}</li>
+              <li>{t.step5}</li>
+            </ul>
+          </div>
+
+          <div className="flex flex-col gap-4 items-center">
+            <div className="flex flex-col gap-2 w-full max-w-xs">
+              <span className="text-[10px] font-mono text-slate-500 uppercase tracking-widest text-center">{t.difficulty}</span>
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  { id: GameDifficulty.EASY, label: t.easy },
+                  { id: GameDifficulty.MEDIUM, label: t.medium },
+                  { id: GameDifficulty.HARD, label: t.hard }
+                ].map(d => (
+                  <button 
+                    key={d.id}
+                    onClick={() => setGameState(prev => ({ ...prev, difficulty: d.id }))}
+                    className={`py-2 text-xs font-mono font-bold rounded-lg border transition-all ${
+                      gameState.difficulty === d.id 
+                        ? 'bg-amber-600 text-white border-amber-500 shadow-lg shadow-amber-900/20' 
+                        : (theme === 'dark' ? 'bg-slate-900 text-slate-500 border-slate-800 hover:border-slate-700' : 'bg-slate-200 text-slate-600 border-slate-300 hover:border-slate-400')
+                    }`}
+                  >
+                    {d.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
+              <button onClick={() => setShowSplash(false)} className="px-12 py-4 bg-cyan-600 hover:bg-cyan-500 text-white font-bold rounded-full shadow-lg shadow-cyan-900/20 transition-all transform hover:scale-105">
+                {t.startGame}
+              </button>
+              <div className="flex gap-2">
+                <button onClick={() => setLanguage(language === 'es' ? 'en' : 'es')} className={`p-3 rounded-full border ${theme === 'dark' ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-300 hover:bg-slate-200'} transition-colors`}>
+                  {language === 'es' ? '🇺🇸 EN' : '🇪🇸 ES'}
+                </button>
+                <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} className={`p-3 rounded-full border ${theme === 'dark' ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-300 hover:bg-slate-200'} transition-colors`}>
+                  {theme === 'dark' ? '☀️' : '🌙'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex h-screen w-full bg-slate-950 text-slate-200 font-sans overflow-hidden">
+    <div className={`flex h-screen w-full transition-colors duration-300 font-sans overflow-hidden ${theme === 'dark' ? 'bg-slate-950 text-slate-200' : 'bg-slate-50 text-slate-800'}`}>
       
-      <CheatSheet isOpen={showCheatSheet} onClose={() => setShowCheatSheet(false)} allSpecies={INITIAL_SPECIES} />
+      <CheatSheet isOpen={showCheatSheet} onClose={() => setShowCheatSheet(false)} allSpecies={INITIAL_SPECIES} language={language} />
+
+      {/* Success Modal */}
+      {showSuccessModal && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-300">
+              <div className={`max-w-md w-full p-8 rounded-2xl border-2 shadow-2xl transform animate-in zoom-in slide-in-from-bottom-8 duration-500 ${theme === 'dark' ? 'bg-slate-900 border-emerald-500/50 text-white' : 'bg-white border-emerald-500/50 text-slate-900'}`}>
+                  <div className="flex flex-col items-center text-center space-y-6">
+                      <div className="w-20 h-20 bg-emerald-500 rounded-full flex items-center justify-center shadow-lg shadow-emerald-500/20">
+                          <svg className="w-12 h-12 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                          </svg>
+                      </div>
+                      <div className="space-y-2">
+                          <h2 className="text-2xl font-black tracking-tight font-mono text-emerald-500">{t.successTitle}</h2>
+                          <p className="text-lg font-medium leading-tight">{t.successMsg}</p>
+                      </div>
+                      <p className={`text-sm ${theme === 'dark' ? 'text-slate-400' : 'text-slate-500'}`}>{t.successSuggest}</p>
+                      <button 
+                        onClick={() => setShowSuccessModal(false)}
+                        className="w-full py-4 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl shadow-lg shadow-emerald-900/20 transition-all transform hover:scale-105"
+                      >
+                        {t.close}
+                      </button>
+                  </div>
+              </div>
+          </div>
+      )}
 
       {/* Sidebar */}
-      <div className={`bg-slate-900 border-r border-slate-800 flex flex-col shadow-xl z-20 transition-all duration-300 ${sidebarOpen ? 'w-80' : 'w-12'}`}>
-        <div className="p-4 bg-slate-950 border-b border-slate-800 flex justify-between items-center">
+      <div className={`border-r transition-all duration-300 z-20 flex flex-col shadow-xl ${theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'} ${sidebarOpen ? 'w-full md:w-80' : 'w-0 md:w-12 overflow-hidden'}`}>
+        <div className={`p-4 border-b flex flex-col gap-3 ${theme === 'dark' ? 'bg-slate-950 border-slate-800' : 'bg-slate-100 border-slate-200'}`}>
+          <div className="flex justify-between items-center">
+            {sidebarOpen && (
+                <div>
+                  <h1 className="text-lg font-bold tracking-widest font-mono">CHRONO<span className="text-cyan-500">.GEN</span></h1>
+                  <p className="text-[10px] text-slate-500 font-mono uppercase">{t.subtitle}</p>
+                </div>
+            )}
+            <button onClick={() => setSidebarOpen(!sidebarOpen)} className={`p-1 ${theme === 'dark' ? 'hover:bg-slate-800' : 'hover:bg-slate-200'} rounded text-slate-400`}>
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={sidebarOpen ? "M11 19l-7-7 7-7m8 14l-7-7 7-7" : "M13 5l7 7-7 7M5 5l7 7-7 7"} /></svg>
+            </button>
+          </div>
+
           {sidebarOpen && (
-              <div>
-                <h1 className="text-lg font-bold tracking-widest font-mono text-slate-100">CHRONO<span className="text-cyan-500">.GEN</span></h1>
-                <p className="text-[10px] text-slate-500 font-mono">LABORATORIO V3.0</p>
+            <>
+              <div className="grid grid-cols-3 gap-1">
+                  {[
+                    { id: 1, label: t.mode1, desc: t.mode1Desc },
+                    { id: 2, label: t.mode2, desc: t.mode2Desc },
+                    { id: 4, label: t.mode4, desc: t.mode4Desc }
+                  ].map(v => (
+                      <button 
+                        key={v.id} 
+                        onClick={() => setGameState(prev => ({ ...prev, version: v.id as any }))} 
+                        title={v.desc}
+                        className={`py-1.5 text-[9px] font-mono font-bold rounded border transition-colors ${
+                          gameState.version === v.id 
+                            ? 'bg-cyan-600 text-white border-cyan-500' 
+                            : (theme === 'dark' ? 'bg-slate-800 text-slate-500 border-slate-700' : 'bg-slate-200 text-slate-600 border-slate-300 hover:border-slate-400')
+                        }`}
+                      >
+                        {v.label}
+                      </button>
+                  ))}
               </div>
+
+              <div className="flex flex-col gap-1">
+                  <span className="text-[8px] font-mono text-slate-500 uppercase tracking-widest">{t.difficulty}</span>
+                  <div className="grid grid-cols-3 gap-1">
+                      {[
+                          { id: GameDifficulty.EASY, label: t.easy },
+                          { id: GameDifficulty.MEDIUM, label: t.medium },
+                          { id: GameDifficulty.HARD, label: t.hard }
+                      ].map(d => (
+                          <button 
+                              key={d.id}
+                              onClick={() => setGameState(prev => ({ ...prev, difficulty: d.id }))}
+                              className={`py-1 text-[8px] font-mono font-bold rounded border transition-colors ${
+                                gameState.difficulty === d.id 
+                                  ? 'bg-amber-600 text-white border-amber-500' 
+                                  : (theme === 'dark' ? 'bg-slate-800 text-slate-500 border-slate-700' : 'bg-slate-200 text-slate-600 border-slate-300 hover:border-slate-400')
+                              }`}
+                          >
+                              {d.label}
+                          </button>
+                      ))}
+                  </div>
+              </div>
+            </>
           )}
-          <button onClick={() => setSidebarOpen(!sidebarOpen)} className="p-1 hover:bg-slate-800 rounded text-slate-400">
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={sidebarOpen ? "M11 19l-7-7 7-7m8 14l-7-7 7-7" : "M13 5l7 7-7 7M5 5l7 7-7 7"} /></svg>
-          </button>
         </div>
 
         {sidebarOpen && (
             <>
-                <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-900 custom-scrollbar">
+                <div className="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar">
                     <div className="flex items-center justify-between">
-                         <h2 className="text-xs font-bold uppercase text-slate-500 tracking-wider font-mono">Especímenes ({activeSpecies.length})</h2>
+                         <h2 className="text-xs font-bold uppercase text-slate-500 tracking-wider font-mono">{t.specimens} ({activeSpecies.length})</h2>
+                         <div className="flex gap-2">
+                            <button onClick={handlePlaceAll} className="text-[10px] font-bold text-emerald-500 hover:underline">{t.placeAll}</button>
+                            <button onClick={() => setShowSplash(true)} className="text-[10px] font-bold text-cyan-500 hover:underline">{t.help}</button>
+                         </div>
                     </div>
                     
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-3 md:grid-cols-2 gap-3">
                         {activeSpecies.map(s => {
                             const isPlaced = !!gameState.placedNodes[s.id];
                             return (
@@ -403,8 +943,10 @@ export default function App() {
                                     <Creature 
                                         species={s} 
                                         version={gameState.version} 
-                                        size={40} 
+                                        size={window.innerWidth < 768 ? 30 : 40} 
                                         selected={gameState.selectedSpeciesId === s.id}
+                                        status={gameState.nodeStatuses[s.id]}
+                                        theme={theme}
                                         onClick={() => handleSelection(s.id, 'species')}
                                     />
                                 </div>
@@ -413,39 +955,43 @@ export default function App() {
                     </div>
                 </div>
 
-                <div className="p-4 border-t border-slate-800 bg-slate-950 space-y-3">
+                <div className={`p-4 border-t space-y-3 ${theme === 'dark' ? 'bg-slate-950 border-slate-800' : 'bg-slate-100 border-slate-200'}`}>
                     <button 
                         onClick={handleAddHypothesisNode}
-                        className="w-full py-2 bg-slate-800 border border-slate-700 rounded text-xs font-bold text-slate-300 hover:bg-slate-700 hover:text-white transition-colors flex items-center justify-center gap-2"
+                        title={t.tooltipHypo}
+                        className={`w-full py-2 border rounded text-[10px] md:text-xs font-bold transition-colors flex items-center justify-center gap-2 ${
+                          theme === 'dark' 
+                            ? 'bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700 hover:text-white' 
+                            : 'bg-slate-200 border-slate-300 text-slate-600 hover:bg-slate-300 hover:text-slate-900'
+                        }`}
                     >
-                        <span className="w-4 h-4 rounded-full border border-dashed border-slate-400 bg-slate-900 block"></span>
-                        CREAR ANCESTRO HIPOTÉTICO
+                        <span className={`w-4 h-4 rounded-full border border-dashed block ${theme === 'dark' ? 'border-slate-400 bg-slate-900' : 'border-slate-500 bg-slate-300'}`}></span>
+                        {t.createHypo}
                     </button>
 
-                    {/* AI & Controls */}
-                    <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                            <h2 className="text-xs font-bold text-slate-500 uppercase font-mono">IA Core</h2>
-                            <button onClick={() => setIsAiEnabled(!isAiEnabled)} className={`w-8 h-4 rounded-full p-0.5 transition-colors ${isAiEnabled ? 'bg-cyan-600' : 'bg-slate-700'}`}>
-                                <div className={`w-3 h-3 bg-white rounded-full shadow-sm transform transition-transform ${isAiEnabled ? 'translate-x-4' : 'translate-x-0'}`} />
-                            </button>
-                        </div>
-                        {isLoadingAi && <button onClick={stopAi} className="text-[10px] bg-red-900/50 text-red-400 border border-red-800 px-2 py-0.5 rounded">STOP</button>}
-                    </div>
-                    
-                    <div className={`p-3 rounded border text-sm min-h-[60px] max-h-[80px] overflow-y-auto font-mono text-xs ${isAiEnabled ? 'bg-cyan-950/30 border-cyan-900 text-cyan-400' : 'bg-slate-900 border-slate-800 text-slate-600'}`}>
-                       {isAiEnabled ? (isLoadingAi ? "PROCESANDO..." : (aiFeedback || "LISTO.")) : "OFFLINE"}
+                    <div className="flex flex-col gap-1">
+                         {showSecretButtons && (
+                           <div className="flex flex-col gap-1">
+                             <button onClick={handleAutoSolve} title={t.tooltipAutoSolve} className={`w-full py-1.5 border rounded text-[10px] font-bold transition-colors ${theme === 'dark' ? 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white' : 'bg-slate-200 border-slate-300 text-slate-600 hover:text-slate-900'}`}>{t.autoSolve}</button>
+                             <div className="flex gap-1">
+                                <button onClick={() => setShowCheatSheet(true)} title={t.tooltipSolution} className={`flex-1 py-1.5 border rounded text-[10px] font-bold transition-colors ${theme === 'dark' ? 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white' : 'bg-slate-200 border-slate-300 text-slate-600 hover:text-slate-900'}`}>{t.solutionTree}</button>
+                                <button onClick={handleCopyNewick} title={t.tooltipNewick} className={`flex-1 py-1.5 border rounded text-[10px] font-bold transition-colors ${theme === 'dark' ? 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white' : 'bg-slate-200 border-slate-300 text-slate-600 hover:text-slate-900'}`}>{copiedNewick ? t.copied : t.newick}</button>
+                             </div>
+                           </div>
+                         )}
+                         <div className="flex gap-1">
+                            <button onClick={handleSaveSession} className={`flex-1 py-1 border rounded text-[8px] font-bold transition-colors ${theme === 'dark' ? 'bg-slate-900 border-slate-800 text-slate-500 hover:text-white' : 'bg-slate-300 border-slate-400 text-slate-700 hover:text-slate-900'}`}>{t.saveSession}</button>
+                            <button onClick={handleLoadSession} className={`flex-1 py-1 border rounded text-[8px] font-bold transition-colors ${theme === 'dark' ? 'bg-slate-900 border-slate-800 text-slate-500 hover:text-white' : 'bg-slate-300 border-slate-400 text-slate-700 hover:text-slate-900'}`}>{t.loadSession}</button>
+                         </div>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-1">
-                        {[1, 2, 4].map(v => (
-                            <button key={v} onClick={() => setGameState(prev => ({ ...prev, version: v }))} className={`py-1.5 text-[10px] font-mono font-bold rounded border ${gameState.version === v ? 'bg-cyan-900 text-cyan-100 border-cyan-700' : 'bg-slate-900 text-slate-500 border-slate-800'}`}>V{v}</button>
-                        ))}
-                    </div>
-                    
-                    <div className="flex gap-2">
-                         <button onClick={() => setShowCheatSheet(true)} className="flex-1 py-1.5 bg-slate-800 border border-slate-700 rounded text-[10px] font-bold text-slate-400 hover:text-white">SOLUCIÓN</button>
-                         <button onClick={handleCopyNewick} className="flex-1 py-1.5 bg-slate-800 border border-slate-700 rounded text-[10px] font-bold text-slate-400 hover:text-white">{copiedNewick ? "COPIADO" : "NEWICK"}</button>
+                    <div className="flex justify-between items-center pt-2">
+                      <button onClick={() => setLanguage(language === 'es' ? 'en' : 'es')} className="text-[10px] font-bold text-slate-500 hover:text-cyan-500 uppercase tracking-widest">
+                        {language === 'es' ? 'English' : 'Español'}
+                      </button>
+                      <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} className="text-lg">
+                        {theme === 'dark' ? '☀️' : '🌙'}
+                      </button>
                     </div>
                 </div>
             </>
@@ -453,34 +999,77 @@ export default function App() {
       </div>
 
       {/* Main Canvas */}
-      <div className="flex-1 flex flex-col relative bg-slate-950">
-        <div className="h-14 bg-slate-900 border-b border-slate-800 flex items-center justify-between px-6 shadow-lg z-10">
-            <span className="font-bold font-mono text-slate-300 text-xs truncate max-w-xl">{gameState.message}</span>
-            <div className="flex gap-3">
-                <button onClick={validateTree} className="px-5 py-1.5 bg-emerald-900 text-emerald-100 border border-emerald-700 rounded text-xs font-bold font-mono shadow-[0_0_10px_rgba(16,185,129,0.2)] hover:bg-emerald-800">VALIDAR</button>
-                <button onClick={askAiForHelp} disabled={!isAiEnabled} className="px-4 py-1.5 bg-slate-800 text-cyan-400 border border-slate-700 rounded text-xs font-bold font-mono hover:bg-slate-700">IA HELP</button>
+      <div className="flex-1 flex flex-col relative">
+        <div className={`h-14 border-b flex items-center justify-between px-4 md:px-6 shadow-lg z-10 transition-colors ${theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
+            {!sidebarOpen && (
+              <button onClick={() => setSidebarOpen(true)} className={`mr-2 p-1 ${theme === 'dark' ? 'hover:bg-slate-800' : 'hover:bg-slate-200'} rounded text-slate-400 md:hidden`}>
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>
+              </button>
+            )}
+            <span className={`font-bold font-mono ${theme === 'dark' ? 'text-slate-300' : 'text-slate-500'} text-[10px] md:text-xs truncate flex-1`}>{gameState.message}</span>
+            <div className="flex gap-2 ml-2">
+                <button onClick={handleParsimony} title={t.tooltipParsimony} className="px-3 md:px-5 py-1.5 bg-slate-800 text-slate-300 border border-slate-700 rounded text-[10px] md:text-xs font-bold font-mono shadow-lg hover:bg-slate-700 hover:text-white transition-colors uppercase">{t.parsimony}</button>
+                <button onClick={handleTidyTree} title={t.tooltipTidy} className="px-3 md:px-5 py-1.5 bg-slate-700 text-white rounded text-[10px] md:text-xs font-bold font-mono shadow-lg hover:bg-slate-600 transition-colors uppercase">{t.tidyTree}</button>
+                <button onClick={validateTree} title={t.tooltipValidate} className="px-3 md:px-5 py-1.5 bg-emerald-600 text-white rounded text-[10px] md:text-xs font-bold font-mono shadow-lg hover:bg-emerald-500 transition-colors uppercase">{t.validate}</button>
             </div>
         </div>
 
-        <div className="flex-1 relative overflow-hidden bg-slate-950">
-            <div className="absolute bottom-6 right-6 z-50 flex flex-col gap-2 bg-slate-900 rounded border border-slate-800 p-1">
-                <button onClick={() => handleZoom(0.2)} className="w-8 h-8 text-slate-400 hover:text-white text-xl font-bold">+</button>
-                <button onClick={handleResetZoom} className="w-8 h-8 text-slate-500 text-[10px] font-mono">{Math.round(zoom * 100)}%</button>
-                <button onClick={() => handleZoom(-0.2)} className="w-8 h-8 text-slate-400 hover:text-white text-xl font-bold">-</button>
+        <div className="flex-1 relative overflow-hidden">
+            <div className={`absolute bottom-6 right-6 z-50 grid grid-cols-3 gap-1 rounded border p-2 shadow-xl ${theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
+                {/* Row 1 */}
+                <div></div>
+                <button onClick={() => handleZoomY(0.1)} title="Zoom Y +" className={`w-8 h-8 flex items-center justify-center text-lg font-bold rounded transition-colors ${theme === 'dark' ? 'bg-slate-800/50 text-slate-400 hover:text-cyan-500' : 'bg-slate-200 text-slate-600 hover:text-cyan-600'}`}>
+                  <span className="relative -top-1">↑</span>
+                </button>
+                <div></div>
+
+                {/* Row 2 */}
+                <button onClick={() => handleZoomX(-0.1)} title="Zoom X -" className={`w-8 h-8 flex items-center justify-center text-lg font-bold rounded transition-colors ${theme === 'dark' ? 'bg-slate-800/50 text-slate-400 hover:text-cyan-500' : 'bg-slate-200 text-slate-600 hover:text-cyan-600'}`}>
+                  <span>←</span>
+                </button>
+                <button onClick={handleResetZoom} title="Reset Zoom" className={`w-8 h-8 flex items-center justify-center text-[10px] font-mono rounded transition-colors ${theme === 'dark' ? 'bg-slate-800/50 text-slate-500 hover:text-white' : 'bg-slate-200 text-slate-700 hover:text-slate-900'}`}>1:1</button>
+                <button onClick={() => handleZoomX(0.1)} title="Zoom X +" className={`w-8 h-8 flex items-center justify-center text-lg font-bold rounded transition-colors ${theme === 'dark' ? 'bg-slate-800/50 text-slate-400 hover:text-cyan-500' : 'bg-slate-200 text-slate-600 hover:text-cyan-600'}`}>
+                  <span>→</span>
+                </button>
+
+                {/* Row 3 */}
+                <div></div>
+                <button onClick={() => handleZoomY(-0.1)} title="Zoom Y -" className={`w-8 h-8 flex items-center justify-center text-lg font-bold rounded transition-colors ${theme === 'dark' ? 'bg-slate-800/50 text-slate-400 hover:text-cyan-500' : 'bg-slate-200 text-slate-600 hover:text-cyan-600'}`}>
+                  <span className="relative top-1">↓</span>
+                </button>
+                <div></div>
             </div>
 
             <div 
                 ref={containerRef}
                 className="w-full h-full cursor-crosshair origin-top-left"
-                style={{ transform: `scale(${zoom})` }}
+                style={{ transform: `scale(${zoomX}, ${zoomY})` }}
                 onClick={handleCanvasClick}
+                onMouseMove={handleMouseMove}
+                onMouseUp={handleMouseUp}
+                onMouseLeave={handleMouseUp}
             >
-                <div className="absolute inset-0 opacity-10 pointer-events-none" style={{ width: '200%', height: '200%', backgroundImage: 'linear-gradient(#334155 1px, transparent 1px), linear-gradient(90deg, #334155 1px, transparent 1px)', backgroundSize: '40px 40px' }}></div>
+                <div className={`absolute inset-0 opacity-5 pointer-events-none`} style={{ width: '200%', height: '200%', backgroundImage: `linear-gradient(${theme === 'dark' ? '#334155' : '#cbd5e1'} 1px, transparent 1px), linear-gradient(90deg, ${theme === 'dark' ? '#334155' : '#cbd5e1'} 1px, transparent 1px)`, backgroundSize: '40px 40px' }}></div>
                 
                 {renderTimeGuidelines()}
 
                 <svg className="absolute inset-0 w-full h-full pointer-events-none z-0 overflow-visible">
-                    <defs><marker id="arrowhead" markerWidth="8" markerHeight="6" refX="24" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#94a3b8" /></marker></defs>
+                    <defs>
+                        <marker 
+                            id="arrowhead" 
+                            markerWidth="10" 
+                            markerHeight="7" 
+                            refX="5" 
+                            refY="3.5" 
+                            orient="auto"
+                        >
+                            <polygon 
+                                points="0 0, 10 3.5, 0 7" 
+                                fill="currentColor" 
+                                className={theme === 'dark' ? 'text-slate-500' : 'text-slate-400'} 
+                            />
+                        </marker>
+                    </defs>
                     {renderConnections()}
                 </svg>
 
@@ -490,10 +1079,34 @@ export default function App() {
                     const pos = entry[1] as NodePosition;
                     const species = activeSpecies.find(s => s.id === id);
                     if (!species) return null;
+                    
+                    // Compensate for non-uniform zoom to keep organisms 1:1
+                    const avgZoom = (zoomX + zoomY) / 2;
+                    const scaleX = avgZoom / zoomX;
+                    const scaleY = avgZoom / zoomY;
+
                     return (
-                        <div key={id} className="absolute transform -translate-x-1/2 -translate-y-1/2 z-10 group" style={{ left: pos.x, top: pos.y }}>
-                            <Creature species={species} version={gameState.version} size={50} selected={gameState.selectedSpeciesId === id} onClick={(e) => { e.stopPropagation(); handleSelection(id, 'species'); }} />
-                             <div className="hidden group-hover:flex absolute -right-2 -top-2 w-4 h-4 bg-red-900 rounded-full items-center justify-center text-red-200 cursor-pointer z-30" onClick={(e) => { e.stopPropagation(); setGameState(prev => { const n = {...prev.placedNodes}; delete n[id]; return { ...prev, placedNodes: n, links: prev.links.filter(l => l.parentId !== id && l.childId !== id) }; }) }}>×</div>
+                        <div 
+                            key={id} 
+                            className="absolute z-10 group" 
+                            style={{ 
+                                left: pos.x, 
+                                top: pos.y,
+                                transform: `translate(-50%, -50%) scale(${scaleX}, ${scaleY})`
+                            }}
+                            onMouseDown={(e) => handleMouseDown(id, 'species', e)}
+                            onDoubleClick={(e) => { e.stopPropagation(); handleDoubleClick(id, 'species'); }}
+                        >
+                            <Creature 
+                                species={species} 
+                                version={gameState.version} 
+                                size={window.innerWidth < 768 ? 35 : 50} 
+                                selected={gameState.selectedIds.includes(id)} 
+                                status={gameState.nodeStatuses[id]}
+                                theme={theme}
+                                onClick={(e) => { e.stopPropagation(); handleSelection(id, 'species', e); }} 
+                            />
+                             <div className="hidden group-hover:flex absolute -right-2 -top-2 w-5 h-5 bg-red-600 rounded-full items-center justify-center text-white cursor-pointer z-30 shadow-lg" onClick={(e) => { e.stopPropagation(); handleDoubleClick(id, 'species'); }}>×</div>
                         </div>
                     );
                 })}
@@ -502,17 +1115,32 @@ export default function App() {
                 {Object.entries(gameState.hypotheticalNodes).map((entry) => {
                     const id = entry[0];
                     const pos = entry[1] as NodePosition;
+                    
+                    // Compensate for non-uniform zoom to keep organisms 1:1
+                    const avgZoom = (zoomX + zoomY) / 2;
+                    const scaleX = avgZoom / zoomX;
+                    const scaleY = avgZoom / zoomY;
+
                     return (
                     <div 
                         key={id} 
-                        className={`absolute transform -translate-x-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full border-2 border-dashed flex items-center justify-center cursor-pointer transition-all
-                            ${gameState.selectedHypothesisId === id ? 'border-cyan-400 bg-cyan-900/30 shadow-[0_0_15px_rgba(34,211,238,0.5)]' : 'border-slate-500 bg-slate-900/50 hover:border-slate-300'}
+                        className={`absolute z-10 w-8 h-8 md:w-10 md:h-10 rounded-full border-2 border-dashed flex items-center justify-center cursor-pointer transition-all
+                            ${gameState.selectedIds.includes(id) ? 'border-cyan-400 bg-cyan-900/30 shadow-[0_0_15px_rgba(34,211,238,0.5)]' : 
+                              gameState.nodeStatuses[id] === 'correct' ? 'border-emerald-500 bg-emerald-900/30' :
+                              gameState.nodeStatuses[id] === 'incorrect' ? 'border-rose-500 bg-rose-900/30' :
+                              'border-slate-500 bg-slate-900/50 hover:border-slate-300'}
                         `}
-                        style={{ left: pos.x, top: pos.y }}
-                        onClick={(e) => { e.stopPropagation(); handleSelection(id, 'hypothesis'); }}
+                        style={{ 
+                            left: pos.x, 
+                            top: pos.y,
+                            transform: `translate(-50%, -50%) scale(${scaleX}, ${scaleY})`
+                        }}
+                        onClick={(e) => { e.stopPropagation(); handleSelection(id, 'hypothesis', e); }}
+                        onMouseDown={(e) => handleMouseDown(id, 'hypothesis', e)}
+                        onDoubleClick={(e) => { e.stopPropagation(); handleDoubleClick(id, 'hypothesis'); }}
                     >
-                        <span className="text-[10px] text-slate-400 font-mono">ANC?</span>
-                        <div className="absolute -right-2 -top-2 w-4 h-4 bg-red-900 rounded-full text-red-200 flex items-center justify-center cursor-pointer opacity-0 hover:opacity-100" onClick={(e) => { e.stopPropagation(); setGameState(prev => { const n = {...prev.hypotheticalNodes}; delete n[id]; return { ...prev, hypotheticalNodes: n, links: prev.links.filter(l => l.parentId !== id && l.childId !== id) }; }) }}>×</div>
+                        <span className="text-[8px] md:text-[10px] text-slate-400 font-mono">ANC?</span>
+                        <div className="absolute -right-2 -top-2 w-5 h-5 bg-red-600 rounded-full text-white flex items-center justify-center cursor-pointer opacity-0 group-hover:opacity-100 md:opacity-0 md:hover:opacity-100" onClick={(e) => { e.stopPropagation(); handleDoubleClick(id, 'hypothesis'); }}>×</div>
                     </div>
                 )})}
             </div>

@@ -1,13 +1,16 @@
 import React from 'react';
 import { Species } from '../types';
+import { Language, translations } from '../translations';
 
 interface CheatSheetProps {
   isOpen: boolean;
   onClose: () => void;
   allSpecies: Species[];
+  language: Language;
 }
 
-export const CheatSheet: React.FC<CheatSheetProps> = ({ isOpen, onClose, allSpecies }) => {
+export const CheatSheet: React.FC<CheatSheetProps> = ({ isOpen, onClose, allSpecies, language }) => {
+  const t = translations[language];
   if (!isOpen) return null;
 
   // Render tree recursively
@@ -59,7 +62,7 @@ export const CheatSheet: React.FC<CheatSheetProps> = ({ isOpen, onClose, allSpec
       <div className="bg-slate-900 border border-slate-700 rounded-lg shadow-2xl w-full max-w-6xl h-[90vh] flex flex-col">
         <div className="p-4 border-b border-slate-800 flex justify-between items-center">
             <h2 className="text-xl font-bold text-slate-100 font-mono tracking-widest">
-                <span className="text-emerald-500">TRUTH</span>_TREE.REF
+                <span className="text-emerald-500">{t.solution.toUpperCase()}</span>_TREE.REF
             </h2>
             <button onClick={onClose} className="text-slate-400 hover:text-white text-2xl leading-none">&times;</button>
         </div>
@@ -71,7 +74,7 @@ export const CheatSheet: React.FC<CheatSheetProps> = ({ isOpen, onClose, allSpec
         </div>
         
         <div className="p-4 bg-slate-950 border-t border-slate-800 text-xs text-slate-500 font-mono text-center">
-            CONFIDENTIAL // FOR EDUCATOR USE ONLY
+            CONFIDENTIAL // {t.solution.toUpperCase()}
         </div>
       </div>
     </div>

@@ -85,7 +85,9 @@ export const translations = {
     successMsg: "Has resuelto \"hasta encontrar nueva evidencia\" la historia evolutiva de estos organismos.",
     successSuggest: "¿Listo para un desafío mayor? Prueba aumentando la dificultad.",
     parsimony: "Parsimonia",
-    tooltipParsimony: "Elimina ancestros hipotéticos innecesarios (con un solo descendiente)"
+    tooltipParsimony: "Elimina ancestros hipotéticos innecesarios (con un solo descendiente)",
+    errorMissingSpecies: "Faltan especímenes por colocar en el tablero.",
+    errorMultipleTrees: "Todos los organismos deben estar conectados en un único árbol."
   },
   en: {
     title: "CHRONO.GEN",
@@ -171,6 +173,8 @@ export const translations = {
     successMsg: "You have resolved the evolutionary history of these organisms \"until new evidence is found\".",
     successSuggest: "Ready for a greater challenge? Try increasing the difficulty.",
     parsimony: "Parsimony",
-    tooltipParsimony: "Remove unnecessary hypothetical ancestors (with only one descendant)"
+    tooltipParsimony: "Remove unnecessary hypothetical ancestors (with only one descendant)",
+    errorMissingSpecies: "Some specimens are missing from the board.",
+    errorMultipleTrees: "All organisms must be connected in a single tree."
   }
 };

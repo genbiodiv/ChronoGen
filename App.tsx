@@ -622,6 +622,26 @@ export default function App() {
   };
 
   const validateTree = () => {
+    const allPlacedSpeciesIds = Object.keys(gameState.placedNodes);
+    const allHypoIds = Object.keys(gameState.hypotheticalNodes);
+    const allNodeIds = [...allPlacedSpeciesIds, ...allHypoIds];
+
+    // 1. Check if all active species are placed
+    if (allPlacedSpeciesIds.length < activeSpecies.length) {
+        setGameState(prev => ({ ...prev, message: t.errorMissingSpecies }));
+        return;
+    }
+
+    // 2. Check for connectivity (must be a single tree)
+    // In a tree/forest where each node has at most one parent, 
+    // connectivity is equivalent to having exactly one root.
+    const roots = allNodeIds.filter(id => !gameState.links.some(l => l.childId === id));
+    
+    if (allNodeIds.length > 1 && roots.length > 1) {
+        setGameState(prev => ({ ...prev, message: t.errorMultipleTrees }));
+        return;
+    }
+
     let score = 0;
     let errors: string[] = [];
     const updatedLinks = [...gameState.links];
@@ -1124,11 +1144,14 @@ export default function App() {
                     return (
                     <div 
                         key={id} 
-                        className={`absolute z-10 w-8 h-8 md:w-10 md:h-10 rounded-full border-2 border-dashed flex items-center justify-center cursor-pointer transition-all
-                            ${gameState.selectedIds.includes(id) ? 'border-cyan-400 bg-cyan-900/30 shadow-[0_0_15px_rgba(34,211,238,0.5)]' : 
-                              gameState.nodeStatuses[id] === 'correct' ? 'border-emerald-500 bg-emerald-900/30' :
-                              gameState.nodeStatuses[id] === 'incorrect' ? 'border-rose-500 bg-rose-900/30' :
-                              'border-slate-500 bg-slate-900/50 hover:border-slate-300'}
+                        className={`absolute z-10 w-8 h-8 md:w-10 md:h-10 rounded-full border-2 border-dashed flex items-center justify-center cursor-pointer transition-all group
+                            ${gameState.selectedIds.includes(id) 
+                                ? (theme === 'dark' ? 'border-cyan-400 bg-cyan-900/30 shadow-[0_0_15px_rgba(34,211,238,0.5)]' : 'border-cyan-600 bg-cyan-100 shadow-[0_0_15px_rgba(8,145,178,0.2)]') : 
+                              gameState.nodeStatuses[id] === 'correct' 
+                                ? (theme === 'dark' ? 'border-emerald-500 bg-emerald-900/30' : 'border-emerald-600 bg-emerald-100') :
+                              gameState.nodeStatuses[id] === 'incorrect' 
+                                ? (theme === 'dark' ? 'border-rose-500 bg-rose-900/30' : 'border-rose-600 bg-rose-100') :
+                              (theme === 'dark' ? 'border-slate-500 bg-slate-900/50 hover:border-slate-300' : 'border-slate-400 bg-slate-100 hover:border-slate-500')}
                         `}
                         style={{ 
                             left: pos.x, 
@@ -1139,8 +1162,8 @@ export default function App() {
                         onMouseDown={(e) => handleMouseDown(id, 'hypothesis', e)}
                         onDoubleClick={(e) => { e.stopPropagation(); handleDoubleClick(id, 'hypothesis'); }}
                     >
-                        <span className="text-[8px] md:text-[10px] text-slate-400 font-mono">ANC?</span>
-                        <div className="absolute -right-2 -top-2 w-5 h-5 bg-red-600 rounded-full text-white flex items-center justify-center cursor-pointer opacity-0 group-hover:opacity-100 md:opacity-0 md:hover:opacity-100" onClick={(e) => { e.stopPropagation(); handleDoubleClick(id, 'hypothesis'); }}>×</div>
+                        <span className={`text-[8px] md:text-[10px] font-mono ${theme === 'dark' ? 'text-slate-400' : 'text-slate-600'}`}>ANC?</span>
+                        <div className="absolute -right-2 -top-2 w-5 h-5 bg-red-600 rounded-full text-white flex items-center justify-center cursor-pointer opacity-0 group-hover:opacity-100" onClick={(e) => { e.stopPropagation(); handleDoubleClick(id, 'hypothesis'); }}>×</div>
                     </div>
                 )})}
             </div>

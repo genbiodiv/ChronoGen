@@ -3,6 +3,7 @@ import { GameVersion, GameDifficulty, GameState, Species, TimePeriod, NodePositi
 import { INITIAL_SPECIES, ENVIRONMENTS } from './constants';
 import { Creature } from './components/Creature';
 import { CheatSheet } from './components/CheatSheet';
+import { CharacterMatrix } from './components/CharacterMatrix';
 import { generateNewickString } from './utils';
 import { Language, translations } from './translations';
 
@@ -43,6 +44,7 @@ export default function App() {
   const [copiedNewick, setCopiedNewick] = useState(false);
   const [hasDragged, setHasDragged] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [showMatrix, setShowMatrix] = useState(false);
   const [zoomX, setZoomX] = useState(1);
   const [zoomY, setZoomY] = useState(1);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -853,6 +855,7 @@ export default function App() {
     <div className={`flex h-screen w-full transition-colors duration-300 font-sans overflow-hidden ${theme === 'dark' ? 'bg-slate-950 text-slate-200' : 'bg-slate-50 text-slate-800'}`}>
       
       <CheatSheet isOpen={showCheatSheet} onClose={() => setShowCheatSheet(false)} allSpecies={INITIAL_SPECIES} language={language} />
+      <CharacterMatrix isOpen={showMatrix} onClose={() => setShowMatrix(false)} species={activeSpecies} language={language} theme={theme} />
 
       {/* Success Modal */}
       {showSuccessModal && (
@@ -1028,6 +1031,7 @@ export default function App() {
             )}
             <span className={`font-bold font-mono ${theme === 'dark' ? 'text-slate-300' : 'text-slate-500'} text-[10px] md:text-xs truncate flex-1`}>{gameState.message}</span>
             <div className="flex gap-2 ml-2">
+                <button onClick={() => setShowMatrix(true)} title={t.tooltipMatrix} className="px-3 md:px-5 py-1.5 bg-cyan-700 text-white rounded text-[10px] md:text-xs font-bold font-mono shadow-lg hover:bg-cyan-600 transition-colors uppercase">{t.matrixTitle}</button>
                 <button onClick={handleParsimony} title={t.tooltipParsimony} className="px-3 md:px-5 py-1.5 bg-slate-800 text-slate-300 border border-slate-700 rounded text-[10px] md:text-xs font-bold font-mono shadow-lg hover:bg-slate-700 hover:text-white transition-colors uppercase">{t.parsimony}</button>
                 <button onClick={handleTidyTree} title={t.tooltipTidy} className="px-3 md:px-5 py-1.5 bg-slate-700 text-white rounded text-[10px] md:text-xs font-bold font-mono shadow-lg hover:bg-slate-600 transition-colors uppercase">{t.tidyTree}</button>
                 <button onClick={validateTree} title={t.tooltipValidate} className="px-3 md:px-5 py-1.5 bg-emerald-600 text-white rounded text-[10px] md:text-xs font-bold font-mono shadow-lg hover:bg-emerald-500 transition-colors uppercase">{t.validate}</button>

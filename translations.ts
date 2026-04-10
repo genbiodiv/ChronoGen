@@ -87,7 +87,14 @@ export const translations = {
     parsimony: "Parsimonia",
     tooltipParsimony: "Elimina ancestros hipotéticos innecesarios (con un solo descendiente)",
     errorMissingSpecies: "Faltan especímenes por colocar en el tablero.",
-    errorMultipleTrees: "Todos los organismos deben estar conectados en un único árbol."
+    errorMultipleTrees: "Todos los organismos deben estar conectados en un único árbol.",
+    matrixTitle: "Matriz de Caracteres",
+    addCharacter: "Agregar Carácter",
+    characterPlaceholder: "Nuevo carácter...",
+    tooltipMatrix: "Abre la matriz de caracteres para mapear rasgos",
+    deleteCharacter: "Eliminar carácter",
+    downloadMatrix: "Descargar CSV",
+    uploadMatrix: "Subir CSV"
   },
   en: {
     title: "CHRONO.GEN",
@@ -175,6 +182,13 @@ export const translations = {
     parsimony: "Parsimony",
     tooltipParsimony: "Remove unnecessary hypothetical ancestors (with only one descendant)",
     errorMissingSpecies: "Some specimens are missing from the board.",
-    errorMultipleTrees: "All organisms must be connected in a single tree."
+    errorMultipleTrees: "All organisms must be connected in a single tree.",
+    matrixTitle: "Character Matrix",
+    addCharacter: "Add Character",
+    characterPlaceholder: "New character...",
+    tooltipMatrix: "Open the character matrix to map traits",
+    deleteCharacter: "Delete character",
+    downloadMatrix: "Download CSV",
+    uploadMatrix: "Upload CSV"
   }
 };

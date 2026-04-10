@@ -55,7 +55,14 @@ El laboratorio molecular simula el análisis de secuencias de ADN. La similitud 
 - **Parsimonia**: Elimina automáticamente nodos hipotéticos que no aportan información (intermediarios con un solo descendiente).
 - **Zoom Independiente**: Ajusta el eje X e Y por separado para expandir ramas densas o comprimir líneas de tiempo largas sin distorsionar los iconos de los organismos.
 
-### 4. Validación y Descubrimiento
+### 4. Matriz de Caracteres (Herramienta de Mapeo)
+- Accede a la **Matriz de Caracteres** desde la barra superior para organizar tus observaciones.
+- **Mapeo de Rasgos**: Agrega columnas para diferentes caracteres morfológicos y marca su presencia (1) o ausencia (0) en cada espécimen.
+- **Identificación por Códigos**: La matriz utiliza los códigos de 3 letras de cada organismo para facilitar la correspondencia con los nodos de la pizarra.
+- **Reorganización**: Arrastra las filas para agrupar especies con caracteres similares antes de construir tu árbol.
+- **Exportación/Importación**: Descarga tu matriz en formato **CSV** para guardarla externamente o súbela para restaurar tu trabajo.
+
+### 5. Validación y Descubrimiento
 - Pulsa **"Validar"** para comprobar tus hipótesis.
 - Las ramas correctas se iluminarán en **verde**, las erróneas en **rojo**.
 - Al resolver el árbol completo correctamente, habrás completado la investigación "hasta encontrar nueva evidencia".

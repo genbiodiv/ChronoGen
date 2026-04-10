@@ -805,6 +805,8 @@ export default function App() {
               <li>{t.step3}</li>
               <li>{t.step4}</li>
               <li>{t.step5}</li>
+              <li>{t.step6}</li>
+              <li>{t.step7}</li>
             </ul>
           </div>
 

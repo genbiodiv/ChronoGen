@@ -153,37 +153,53 @@ const sp_B1b_1_T1: Species = { id: 'anc_B1b_1_t1', code: 'YEL', name: 'Flav', ti
 // B2a (No Tail) -> B2a_1 (Pink)
 const sp_B2a_1_T1: Species = { id: 'anc_B2a_1_t1', code: 'ROS', name: 'Rosa', timePeriod: TimePeriod.RECENT, morphology: { ...morph_B2a_T2, color: '#ec4899', colorName: 'darkpink' } as any, dnaSequence: '...', parentId: 'anc_B2a_t2' };
 
+// --- T-0.5: INTERMEDIATE SPLITS (To ensure bifurcating tree) ---
+const sp_A1a_1_s1: Species = { id: 'anc_A1a_1_s1', code: 'P1S', name: 'Purp Alpha', timePeriod: -0.5 as any, morphology: sp_A1a_1_T1.morphology, dnaSequence: generateDNA(sp_A1a_1_T1.morphology), parentId: 'anc_A1a_1_t1' };
+const sp_A1a_1_s2: Species = { id: 'anc_A1a_1_s2', code: 'P2S', name: 'Purp Beta', timePeriod: -0.5 as any, morphology: sp_A1a_1_T1.morphology, dnaSequence: generateDNA(sp_A1a_1_T1.morphology), parentId: 'anc_A1a_1_t1' };
+
+const sp_A1b_1_s1: Species = { id: 'anc_A1b_1_s1', code: 'A1S', name: 'Azur Alpha', timePeriod: -0.5 as any, morphology: sp_A1b_1_T1.morphology, dnaSequence: generateDNA(sp_A1b_1_T1.morphology), parentId: 'anc_A1b_1_t1' };
+const sp_A1b_1_s2: Species = { id: 'anc_A1b_1_s2', code: 'A2S', name: 'Azur Beta', timePeriod: -0.5 as any, morphology: sp_A1b_1_T1.morphology, dnaSequence: generateDNA(sp_A1b_1_T1.morphology), parentId: 'anc_A1b_1_t1' };
+
+const sp_B1a_1_s1: Species = { id: 'anc_B1a_1_s1', code: 'O1S', name: 'Oran Alpha', timePeriod: -0.5 as any, morphology: sp_B1a_1_T1.morphology, dnaSequence: generateDNA(sp_B1a_1_T1.morphology), parentId: 'anc_B1a_1_t1' };
+const sp_B1a_1_s2: Species = { id: 'anc_B1a_1_s2', code: 'O2S', name: 'Oran Beta', timePeriod: -0.5 as any, morphology: sp_B1a_1_T1.morphology, dnaSequence: generateDNA(sp_B1a_1_T1.morphology), parentId: 'anc_B1a_1_t1' };
+
+const sp_B1b_1_s1: Species = { id: 'anc_B1b_1_s1', code: 'Y1S', name: 'Flav Alpha', timePeriod: -0.5 as any, morphology: sp_B1b_1_T1.morphology, dnaSequence: generateDNA(sp_B1b_1_T1.morphology), parentId: 'anc_B1b_1_t1' };
+const sp_B1b_1_s2: Species = { id: 'anc_B1b_1_s2', code: 'Y2S', name: 'Flav Beta', timePeriod: -0.5 as any, morphology: sp_B1b_1_T1.morphology, dnaSequence: generateDNA(sp_B1b_1_T1.morphology), parentId: 'anc_B1b_1_t1' };
+
+const sp_B2a_1_s1: Species = { id: 'anc_B2a_1_s1', code: 'R1S', name: 'Rosa Alpha', timePeriod: -0.5 as any, morphology: sp_B2a_1_T1.morphology, dnaSequence: generateDNA(sp_B2a_1_T1.morphology), parentId: 'anc_B2a_1_t1' };
+const sp_B2a_1_s2: Species = { id: 'anc_B2a_1_s2', code: 'R2S', name: 'Rosa Beta', timePeriod: -0.5 as any, morphology: sp_B2a_1_T1.morphology, dnaSequence: generateDNA(sp_B2a_1_T1.morphology), parentId: 'anc_B2a_1_t1' };
+
 // --- T0: CONTEMPORARY (20 Tips) ---
 
 // From A1a_1 (Purple Triangle)
-const tip_1: Species = { id: 'tip_1', code: 'VIO', name: 'Violet', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_A1a_1_T1.morphology, size: 50 }, dnaSequence: generateDNA({...sp_A1a_1_T1.morphology}), parentId: 'anc_A1a_1_t1' };
-const tip_2: Species = { id: 'tip_2', code: 'IND', name: 'Indigo', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_A1a_1_T1.morphology, size: 55, pattern: 'striped' }, dnaSequence: generateDNA({...sp_A1a_1_T1.morphology, pattern: 'striped'}), parentId: 'anc_A1a_1_t1' };
-const tip_11: Species = { id: 'tip_11', code: 'LAV', name: 'Lavender', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_A1a_1_T1.morphology, size: 42, headShape: 'round' }, dnaSequence: generateDNA({...sp_A1a_1_T1.morphology, headShape: 'round'}), parentId: 'anc_A1a_1_t1' };
-const tip_12: Species = { id: 'tip_12', code: 'PLU', name: 'Plum', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_A1a_1_T1.morphology, size: 48, hasTail: false }, dnaSequence: generateDNA({...sp_A1a_1_T1.morphology, hasTail: false}), parentId: 'anc_A1a_1_t1' };
+const tip_1: Species = { id: 'tip_1', code: 'VIO', name: 'Violet', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_A1a_1_T1.morphology, size: 50 }, dnaSequence: generateDNA({...sp_A1a_1_T1.morphology}), parentId: 'anc_A1a_1_s1' };
+const tip_2: Species = { id: 'tip_2', code: 'IND', name: 'Indigo', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_A1a_1_T1.morphology, size: 55, pattern: 'striped' }, dnaSequence: generateDNA({...sp_A1a_1_T1.morphology, pattern: 'striped'}), parentId: 'anc_A1a_1_s1' };
+const tip_11: Species = { id: 'tip_11', code: 'LAV', name: 'Lavender', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_A1a_1_T1.morphology, size: 42, headShape: 'round' }, dnaSequence: generateDNA({...sp_A1a_1_T1.morphology, headShape: 'round'}), parentId: 'anc_A1a_1_s2' };
+const tip_12: Species = { id: 'tip_12', code: 'PLU', name: 'Plum', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_A1a_1_T1.morphology, size: 48, hasTail: false }, dnaSequence: generateDNA({...sp_A1a_1_T1.morphology, hasTail: false}), parentId: 'anc_A1a_1_s2' };
 
 // From A1b_1 (Dark Blue Segmented)
-const tip_3: Species = { id: 'tip_3', code: 'DEE', name: 'Deep', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_A1b_1_T1.morphology, size: 45 }, dnaSequence: generateDNA({...sp_A1b_1_T1.morphology}), parentId: 'anc_A1b_1_t1' };
-const tip_4: Species = { id: 'tip_4', code: 'ABY', name: 'Abyss', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_A1b_1_T1.morphology, size: 60, hasTail: false }, dnaSequence: generateDNA({...sp_A1b_1_T1.morphology, hasTail: false}), parentId: 'anc_A1b_1_t1' };
-const tip_13: Species = { id: 'tip_13', code: 'NAV', name: 'Navy', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_A1b_1_T1.morphology, size: 52, pattern: 'spotted' }, dnaSequence: generateDNA({...sp_A1b_1_T1.morphology, pattern: 'spotted'}), parentId: 'anc_A1b_1_t1' };
-const tip_14: Species = { id: 'tip_14', code: 'COB', name: 'Cobalt', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_A1b_1_T1.morphology, size: 58, headShape: 'triangle' }, dnaSequence: generateDNA({...sp_A1b_1_T1.morphology, headShape: 'triangle'}), parentId: 'anc_A1b_1_t1' };
+const tip_3: Species = { id: 'tip_3', code: 'DEE', name: 'Deep', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_A1b_1_T1.morphology, size: 45 }, dnaSequence: generateDNA({...sp_A1b_1_T1.morphology}), parentId: 'anc_A1b_1_s1' };
+const tip_4: Species = { id: 'tip_4', code: 'ABY', name: 'Abyss', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_A1b_1_T1.morphology, size: 60, hasTail: false }, dnaSequence: generateDNA({...sp_A1b_1_T1.morphology, hasTail: false}), parentId: 'anc_A1b_1_s1' };
+const tip_13: Species = { id: 'tip_13', code: 'NAV', name: 'Navy', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_A1b_1_T1.morphology, size: 52, pattern: 'spotted' }, dnaSequence: generateDNA({...sp_A1b_1_T1.morphology, pattern: 'spotted'}), parentId: 'anc_A1b_1_s2' };
+const tip_14: Species = { id: 'tip_14', code: 'COB', name: 'Cobalt', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_A1b_1_T1.morphology, size: 58, headShape: 'triangle' }, dnaSequence: generateDNA({...sp_A1b_1_T1.morphology, headShape: 'triangle'}), parentId: 'anc_A1b_1_s2' };
 
 // From B1a_1 (Orange Striped 4-leg)
-const tip_5: Species = { id: 'tip_5', code: 'TIG', name: 'Tiger', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_B1a_1_T1.morphology, size: 55 }, dnaSequence: generateDNA({...sp_B1a_1_T1.morphology}), parentId: 'anc_B1a_1_t1' };
-const tip_6: Species = { id: 'tip_6', code: 'CAT', name: 'Cat', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_B1a_1_T1.morphology, size: 30, headShape: 'round' }, dnaSequence: generateDNA({...sp_B1a_1_T1.morphology, headShape: 'round'}), parentId: 'anc_B1a_1_t1' };
-const tip_15: Species = { id: 'tip_15', code: 'LYN', name: 'Lynx', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_B1a_1_T1.morphology, size: 35, pattern: 'spotted' }, dnaSequence: generateDNA({...sp_B1a_1_T1.morphology, pattern: 'spotted'}), parentId: 'anc_B1a_1_t1' };
-const tip_16: Species = { id: 'tip_16', code: 'PUM', name: 'Puma', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_B1a_1_T1.morphology, size: 45, color: '#ea580c' }, dnaSequence: generateDNA({...sp_B1a_1_T1.morphology, color: 'yellow'}), parentId: 'anc_B1a_1_t1' };
+const tip_5: Species = { id: 'tip_5', code: 'TIG', name: 'Tiger', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_B1a_1_T1.morphology, size: 55 }, dnaSequence: generateDNA({...sp_B1a_1_T1.morphology}), parentId: 'anc_B1a_1_s1' };
+const tip_6: Species = { id: 'tip_6', code: 'CAT', name: 'Cat', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_B1a_1_T1.morphology, size: 30, headShape: 'round' }, dnaSequence: generateDNA({...sp_B1a_1_T1.morphology, headShape: 'round'}), parentId: 'anc_B1a_1_s1' };
+const tip_15: Species = { id: 'tip_15', code: 'LYN', name: 'Lynx', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_B1a_1_T1.morphology, size: 35, pattern: 'spotted' }, dnaSequence: generateDNA({...sp_B1a_1_T1.morphology, pattern: 'spotted'}), parentId: 'anc_B1a_1_s2' };
+const tip_16: Species = { id: 'tip_16', code: 'PUM', name: 'Puma', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_B1a_1_T1.morphology, size: 45, color: '#ea580c' }, dnaSequence: generateDNA({...sp_B1a_1_T1.morphology, color: 'yellow'}), parentId: 'anc_B1a_1_s2' };
 
 // From B1b_1 (Yellow Spotted 4-leg)
-const tip_7: Species = { id: 'tip_7', code: 'LEO', name: 'Leopard', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_B1b_1_T1.morphology, size: 65 }, dnaSequence: generateDNA({...sp_B1b_1_T1.morphology}), parentId: 'anc_B1b_1_t1' };
-const tip_8: Species = { id: 'tip_8', code: 'JAG', name: 'Jaguar', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_B1b_1_T1.morphology, size: 70, bodySegments: 2 }, dnaSequence: generateDNA({...sp_B1b_1_T1.morphology, bodySegments: 2}), parentId: 'anc_B1b_1_t1' };
-const tip_17: Species = { id: 'tip_17', code: 'CHE', name: 'Cheetah', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_B1b_1_T1.morphology, size: 60, legCount: 6 }, dnaSequence: generateDNA({...sp_B1b_1_T1.morphology, legCount: 6}), parentId: 'anc_B1b_1_t1' };
-const tip_18: Species = { id: 'tip_18', code: 'PAN', name: 'Panther', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_B1b_1_T1.morphology, size: 75, color: '#64748b', colorName: 'slate' }, dnaSequence: generateDNA({...sp_B1b_1_T1.morphology, colorName: 'slate'}), parentId: 'anc_B1b_1_t1' };
+const tip_7: Species = { id: 'tip_7', code: 'LEO', name: 'Leopard', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_B1b_1_T1.morphology, size: 65 }, dnaSequence: generateDNA({...sp_B1b_1_T1.morphology}), parentId: 'anc_B1b_1_s1' };
+const tip_8: Species = { id: 'tip_8', code: 'JAG', name: 'Jaguar', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_B1b_1_T1.morphology, size: 70, bodySegments: 2 }, dnaSequence: generateDNA({...sp_B1b_1_T1.morphology, bodySegments: 2}), parentId: 'anc_B1b_1_s1' };
+const tip_17: Species = { id: 'tip_17', code: 'CHE', name: 'Cheetah', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_B1b_1_T1.morphology, size: 60, legCount: 6 }, dnaSequence: generateDNA({...sp_B1b_1_T1.morphology, legCount: 6}), parentId: 'anc_B1b_1_s2' };
+const tip_18: Species = { id: 'tip_18', code: 'PAN', name: 'Panther', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_B1b_1_T1.morphology, size: 75, color: '#64748b', colorName: 'slate' }, dnaSequence: generateDNA({...sp_B1b_1_T1.morphology, colorName: 'slate'}), parentId: 'anc_B1b_1_s2' };
 
 // From B2a_1 (Pink No-tail 2-leg)
-const tip_9: Species = { id: 'tip_9', code: 'FLA', name: 'Flamingo', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_B2a_1_T1.morphology, size: 40 }, dnaSequence: generateDNA({...sp_B2a_1_T1.morphology}), parentId: 'anc_B2a_1_t1' };
-const tip_10: Species = { id: 'tip_10', code: 'STR', name: 'Ostrich', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_B2a_1_T1.morphology, size: 80, color: '#db2777', colorName: 'darkpink' }, dnaSequence: generateDNA({...sp_B2a_1_T1.morphology, colorName: 'darkpink'}), parentId: 'anc_B2a_1_t1' };
-const tip_19: Species = { id: 'tip_19', code: 'EMU', name: 'Emu', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_B2a_1_T1.morphology, size: 75, pattern: 'striped' }, dnaSequence: generateDNA({...sp_B2a_1_T1.morphology, pattern: 'striped'}), parentId: 'anc_B2a_1_t1' };
-const tip_20: Species = { id: 'tip_20', code: 'KIW', name: 'Kiwi', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_B2a_1_T1.morphology, size: 25, bodySegments: 1 }, dnaSequence: generateDNA({...sp_B2a_1_T1.morphology, bodySegments: 1}), parentId: 'anc_B2a_1_t1' };
+const tip_9: Species = { id: 'tip_9', code: 'FLA', name: 'Flamingo', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_B2a_1_T1.morphology, size: 40 }, dnaSequence: generateDNA({...sp_B2a_1_T1.morphology}), parentId: 'anc_B2a_1_s1' };
+const tip_10: Species = { id: 'tip_10', code: 'STR', name: 'Ostrich', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_B2a_1_T1.morphology, size: 80, color: '#db2777', colorName: 'darkpink' }, dnaSequence: generateDNA({...sp_B2a_1_T1.morphology, colorName: 'darkpink'}), parentId: 'anc_B2a_1_s1' };
+const tip_19: Species = { id: 'tip_19', code: 'EMU', name: 'Emu', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_B2a_1_T1.morphology, size: 75, pattern: 'striped' }, dnaSequence: generateDNA({...sp_B2a_1_T1.morphology, pattern: 'striped'}), parentId: 'anc_B2a_1_s2' };
+const tip_20: Species = { id: 'tip_20', code: 'KIW', name: 'Kiwi', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_B2a_1_T1.morphology, size: 25, bodySegments: 1 }, dnaSequence: generateDNA({...sp_B2a_1_T1.morphology, bodySegments: 1}), parentId: 'anc_B2a_1_s2' };
 
 
 export const INITIAL_SPECIES = [
@@ -192,6 +208,9 @@ export const INITIAL_SPECIES = [
   sp_A1_T3, sp_B1_T3, sp_B2_T3,
   sp_A1a_T2, sp_A1b_T2, sp_B1a_T2, sp_B1b_T2, sp_B2a_T2,
   sp_A1a_1_T1, sp_A1b_1_T1, sp_B1a_1_T1, sp_B1b_1_T1, sp_B2a_1_T1,
+  sp_A1a_1_s1, sp_A1a_1_s2, sp_A1b_1_s1, sp_A1b_1_s2,
+  sp_B1a_1_s1, sp_B1a_1_s2, sp_B1b_1_s1, sp_B1b_1_s2,
+  sp_B2a_1_s1, sp_B2a_1_s2,
   tip_1, tip_2, tip_3, tip_4, tip_5, tip_6, tip_7, tip_8, tip_9, tip_10,
   tip_11, tip_12, tip_13, tip_14, tip_15, tip_16, tip_17, tip_18, tip_19, tip_20
 ];

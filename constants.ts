@@ -1,8 +1,8 @@
 import { Species, TimePeriod, Environment } from './types';
 
-// Helper to generate DNA string from morphology
+// Helper to generate DNA string from morphology and lineage
 const generateDNA = (morph: any, length: number = 6, seed: string = '', difficulty: string = 'easy'): string => {
-  // 1. Phenotype Mapping (Morphological traits)
+  // 1. Phenotype Mapping (First 8-12 bases)
   const traitMap: any = {
     head: { round: 'AA', square: 'TT', triangle: 'CC' },
     pattern: { solid: 'GG', striped: 'GT', spotted: 'TT' },
@@ -18,34 +18,6 @@ const generateDNA = (morph: any, length: number = 6, seed: string = '', difficul
     return bases[n % 4] + bases[(n + 1) % 4];
   };
 
-  // 2. Genotype Mapping (Lineage/Clade markers)
-  const getLineageSignature = (id: string) => {
-    let sig = '';
-    // Major Clades
-    if (id.includes('_A')) sig += 'AT';
-    else if (id.includes('_B')) sig += 'GC';
-    else sig += 'AA';
-
-    // Sub-clades
-    if (id.includes('A1')) sig += 'CG';
-    if (id.includes('B1')) sig += 'TA';
-    if (id.includes('B2')) sig += 'CC';
-    
-    // Specific lineages
-    if (id.includes('a')) sig += 'G';
-    if (id.includes('b')) sig += 'C';
-    
-    // Tips mapping to clades
-    if (id.startsWith('tip_')) {
-      const num = parseInt(id.replace('tip_', ''));
-      if (num <= 4 || (num >= 11 && num <= 14)) sig += 'AT'; // Clade A
-      else sig += 'GC'; // Clade B
-    }
-
-    return sig.padEnd(8, 'G').substring(0, 8);
-  };
-
-  // Construct structured sequence
   const phenotype = [
     traitMap.head[morph.headShape] || 'AA',
     getNumBases(morph.bodySegments || 1),
@@ -55,20 +27,69 @@ const generateDNA = (morph: any, length: number = 6, seed: string = '', difficul
     traitMap.color[morph.colorName] || 'AA'
   ].join(''); // 12 bases
 
-  const genotype = getLineageSignature(seed); // 8 bases
-  
-  let fullSequence = phenotype + genotype; // 20 bases
-  
-  // Fill remaining length with deterministic noise
+  // 2. Lineage-based Inheritance (Deterministic mutations)
+  // We define a deterministic path of mutations based on the tree structure
+  const getLineagePath = (id: string): string[] => {
+    const parents: Record<string, string> = {
+      'anc_A_t4': 'root', 'anc_B_t4': 'root',
+      'anc_A1_t3': 'anc_A_t4', 'anc_B1_t3': 'anc_B_t4', 'anc_B2_t3': 'anc_B_t4',
+      'anc_A1a_t2': 'anc_A1_t3', 'anc_A1b_t2': 'anc_A1_t3',
+      'anc_B1a_t2': 'anc_B1_t3', 'anc_B1b_t2': 'anc_B1_t3', 'anc_B2a_t2': 'anc_B2_t3',
+      'anc_A1a_1_t1': 'anc_A1a_t2', 'anc_A1b_1_t1': 'anc_A1b_t2',
+      'anc_B1a_1_t1': 'anc_B1a_t2', 'anc_B1b_1_t1': 'anc_B1b_t2', 'anc_B2a_1_t1': 'anc_B2a_t2',
+      'anc_A1a_1_s1': 'anc_A1a_1_t1', 'anc_A1a_1_s2': 'anc_A1a_1_t1',
+      'anc_A1b_1_s1': 'anc_A1b_1_t1', 'anc_A1b_1_s2': 'anc_A1b_1_t1',
+      'anc_B1a_1_s1': 'anc_B1a_1_t1', 'anc_B1a_1_s2': 'anc_B1a_1_t1',
+      'anc_B1b_1_s1': 'anc_B1b_1_t1', 'anc_B1b_1_s2': 'anc_B1b_1_t1',
+      'anc_B2a_1_s1': 'anc_B2a_1_t1', 'anc_B2a_1_s2': 'anc_B2a_1_t1',
+      'tip_1': 'anc_A1a_1_s1', 'tip_2': 'anc_A1a_1_s1', 'tip_11': 'anc_A1a_1_s2', 'tip_12': 'anc_A1a_1_s2',
+      'tip_3': 'anc_A1b_1_s1', 'tip_4': 'anc_A1b_1_s1', 'tip_13': 'anc_A1b_1_s2', 'tip_14': 'anc_A1b_1_s2',
+      'tip_5': 'anc_B1a_1_s1', 'tip_6': 'anc_B1a_1_s1', 'tip_15': 'anc_B1a_1_s2', 'tip_16': 'anc_B1a_1_s2',
+      'tip_7': 'anc_B1b_1_s1', 'tip_8': 'anc_B1b_1_s1', 'tip_17': 'anc_B1b_1_s2', 'tip_18': 'anc_B1b_1_s2',
+      'tip_9': 'anc_B2a_1_s1', 'tip_10': 'anc_B2a_1_s1', 'tip_19': 'anc_B2a_1_s2', 'tip_20': 'anc_B2a_1_s2'
+    };
+    const path = [];
+    let curr = id;
+    while (curr) {
+      path.unshift(curr);
+      curr = parents[curr];
+    }
+    return path;
+  };
+
   const bases = ["A", "T", "G", "C"];
-  let i = 0;
-  while (fullSequence.length < length) {
-    const charCode = seed.charCodeAt(i % seed.length) || 0;
-    fullSequence += bases[(charCode + i + fullSequence.length) % 4];
-    i++;
+  const path = getLineagePath(seed);
+  let lineageDNA = "AAAAAAAAAAAAAAAAAAAAAAAA".split(''); // 24 bases base
+
+  path.forEach((nodeId, depth) => {
+    // Deterministic mutation for each node in the tree
+    let hash = 0;
+    for (let i = 0; i < nodeId.length; i++) {
+      hash = ((hash << 5) - hash) + nodeId.charCodeAt(i);
+      hash |= 0;
+    }
+    const pos = Math.abs(hash) % 24;
+    const baseIdx = Math.abs(hash >> 2) % 4;
+    lineageDNA[pos] = bases[baseIdx];
+  });
+
+  const lineageStr = lineageDNA.join('');
+  
+  // Combine phenotype and lineage
+  // For short sequences (easy/medium), we prioritize phenotype
+  // For long sequences (hard), we interleave them
+  let finalDNA = "";
+  if (length <= 12) {
+    finalDNA = phenotype.substring(0, length);
+  } else {
+    // Interleave phenotype (12) and lineage (12)
+    for (let i = 0; i < 12; i++) {
+      finalDNA += phenotype[i];
+      finalDNA += lineageStr[i + 8]; // Use middle part of lineage for variation
+    }
   }
 
-  return fullSequence.substring(0, length);
+  return finalDNA.substring(0, length);
 };
 
 export const ENVIRONMENTS: Environment[] = [

@@ -21,6 +21,8 @@ export default function App() {
   const [hPressCount, setHPressCount] = useState(0);
   const [showSecretButtons, setShowSecretButtons] = useState(false);
 
+  const [showInstructions, setShowInstructions] = useState(false);
+
   const t = translations[language];
 
   const [gameState, setGameState] = useState<GameState>({
@@ -846,28 +848,41 @@ export default function App() {
 
   if (showSplash) {
     return (
-      <div className={`flex flex-col items-center justify-center h-screen w-full transition-colors duration-500 ${theme === 'dark' ? 'bg-slate-950 text-white' : 'bg-slate-50 text-slate-900'}`}>
-        <div className="max-w-2xl p-8 text-center space-y-8 animate-in fade-in zoom-in duration-700">
-          <h1 className="text-6xl font-black tracking-tighter font-mono">CHRONO<span className="text-cyan-500">.GEN</span></h1>
+      <div className={`flex flex-col items-center justify-start md:justify-center min-h-screen w-full py-8 md:py-12 overflow-y-auto transition-colors duration-500 ${theme === 'dark' ? 'bg-slate-950 text-white' : 'bg-slate-50 text-slate-900'}`}>
+        <div className="max-w-2xl p-6 md:p-8 text-center space-y-8 animate-in fade-in zoom-in duration-700 my-auto">
+          <h1 className="text-5xl md:text-6xl font-black tracking-tighter font-mono">CHRONO<span className="text-cyan-500">.GEN</span></h1>
           <div className="space-y-4">
-            <p className={`${theme === 'dark' ? 'text-slate-400' : 'text-slate-500'} leading-relaxed`}>{t.splashDesc}</p>
-            <p className="text-xs font-medium text-slate-500 italic">
+            <p className={`${theme === 'dark' ? 'text-slate-400' : 'text-slate-500'} leading-relaxed text-sm md:text-base`}>{t.splashDesc}</p>
+            <p className="text-[10px] md:text-xs font-medium text-slate-500 italic">
               Desarrollado por Rafik Neme para el curso de Biología Evolutiva en la Universidad del Norte.
             </p>
           </div>
           
-          <div className={`${theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-slate-100 border-slate-200'} p-6 rounded-xl border text-left space-y-4`}>
-            <h3 className="font-bold uppercase text-xs tracking-widest text-cyan-500">{t.instructions}</h3>
-            <ul className="space-y-2 text-sm font-mono">
-              <li>{t.step1}</li>
-              <li>{t.step2}</li>
-              <li>{t.step3}</li>
-              <li>{t.step4}</li>
-              <li>{t.step5}</li>
-              <li>{t.step6}</li>
-              <li>{t.step7}</li>
-            </ul>
+          <div className="flex flex-wrap gap-2 justify-center">
+            <button 
+              onClick={() => setShowInstructions(true)}
+              className={`px-4 py-2 rounded-lg border text-xs font-bold font-mono transition-all flex items-center gap-2 ${theme === 'dark' ? 'bg-slate-900 border-slate-800 text-cyan-400 hover:bg-slate-800' : 'bg-white border-slate-200 text-cyan-600 hover:bg-slate-50'}`}
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+              {language === 'es' ? 'INSTRUCCIONES DETALLADAS' : 'DETAILED INSTRUCTIONS'}
+            </button>
           </div>
+
+          {showInstructions && (
+            <div className={`text-left p-6 rounded-xl border space-y-4 animate-in slide-in-from-top-4 duration-300 ${theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-slate-100 border-slate-200'}`}>
+              <h3 className="font-bold uppercase text-xs tracking-widest text-cyan-500">{t.instructions}</h3>
+              <ul className="space-y-2 text-xs md:text-sm font-mono">
+                <li>{t.step1}</li>
+                <li>{t.step2}</li>
+                <li>{t.step3}</li>
+                <li>{t.step4}</li>
+                <li>{t.step5}</li>
+                <li>{t.step6}</li>
+                <li>{t.step7}</li>
+              </ul>
+              <button onClick={() => setShowInstructions(false)} className="text-[10px] font-bold text-slate-500 hover:text-cyan-500 underline uppercase tracking-widest">{language === 'es' ? 'Cerrar' : 'Close'}</button>
+            </div>
+          )}
 
           <div className="flex flex-col gap-4 items-center">
             <div className="flex flex-col gap-2 w-full max-w-xs">
@@ -913,7 +928,7 @@ export default function App() {
   }
 
   return (
-    <div className={`flex h-screen w-full transition-colors duration-300 font-sans overflow-hidden ${theme === 'dark' ? 'bg-slate-950 text-slate-200' : 'bg-slate-50 text-slate-800'}`}>
+    <div className={`flex h-[100dvh] w-full transition-colors duration-300 font-sans overflow-hidden ${theme === 'dark' ? 'bg-slate-950 text-slate-200' : 'bg-slate-50 text-slate-800'}`}>
       
       <CheatSheet isOpen={showCheatSheet} onClose={() => setShowCheatSheet(false)} allSpecies={INITIAL_SPECIES} language={language} />
       <CharacterMatrix isOpen={showMatrix} onClose={() => setShowMatrix(false)} species={activeSpecies} language={language} theme={theme} />
@@ -927,8 +942,8 @@ export default function App() {
 
       {/* Success Modal */}
       {showSuccessModal && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-300">
-              <div className={`max-w-md w-full p-8 rounded-2xl border-2 shadow-2xl transform animate-in zoom-in slide-in-from-bottom-8 duration-500 ${theme === 'dark' ? 'bg-slate-900 border-emerald-500/50 text-white' : 'bg-white border-emerald-500/50 text-slate-900'}`}>
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-300 overflow-y-auto">
+              <div className={`max-w-md w-full p-8 rounded-2xl border-2 shadow-2xl transform animate-in zoom-in slide-in-from-bottom-8 duration-500 my-auto ${theme === 'dark' ? 'bg-slate-900 border-emerald-500/50 text-white' : 'bg-white border-emerald-500/50 text-slate-900'}`}>
                   <div className="flex flex-col items-center text-center space-y-6">
                       <div className="w-20 h-20 bg-emerald-500 rounded-full flex items-center justify-center shadow-lg shadow-emerald-500/20">
                           <svg className="w-12 h-12 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1109,7 +1124,7 @@ export default function App() {
             </div>
         </div>
 
-        <div className="flex-1 relative overflow-hidden">
+        <div className="flex-1 relative overflow-auto custom-scrollbar">
             <div className={`absolute bottom-6 right-6 z-50 grid grid-cols-3 gap-1 rounded border p-2 shadow-xl ${theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
                 {/* Row 1 */}
                 <div></div>

@@ -52,7 +52,6 @@ export default function App() {
   const [zoomX, setZoomX] = useState(1);
   const [zoomY, setZoomY] = useState(1);
   const containerRef = useRef<HTMLDivElement>(null);
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   const [draggingNode, setDraggingNode] = useState<{ id: string, type: 'species' | 'hypothesis' } | null>(null);
 
@@ -431,71 +430,6 @@ export default function App() {
   const handleZoomX = (delta: number) => setZoomX(prev => Math.min(Math.max(prev + delta, 0.5), 3));
   const handleZoomY = (delta: number) => setZoomY(prev => Math.min(Math.max(prev + delta, 0.5), 3));
   const handleResetZoom = () => { setZoomX(1); setZoomY(1); };
-
-  const handleClearAll = () => {
-    setGameState(prev => ({
-      ...prev,
-      placedNodes: {},
-      hypotheticalNodes: {},
-      links: [],
-      nodeStatuses: {},
-      selectedSpeciesId: null,
-      selectedHypothesisId: null,
-      selectedIds: [],
-      message: t.initMsg
-    }));
-  };
-
-  const handleFitToScreen = () => {
-    const allNodes = [
-      ...Object.values(gameState.placedNodes),
-      ...Object.values(gameState.hypotheticalNodes)
-    ];
-    
-    if (allNodes.length === 0) {
-      handleResetZoom();
-      centerCanvas();
-      return;
-    }
-
-    const minX = Math.min(...allNodes.map(n => (n as NodePosition).x)) - 150;
-    const maxX = Math.max(...allNodes.map(n => (n as NodePosition).x)) + 150;
-    const minY = Math.min(...allNodes.map(n => (n as NodePosition).y)) - 150;
-    const maxY = Math.max(...allNodes.map(n => (n as NodePosition).y)) + 150;
-
-    const contentWidth = maxX - minX;
-    const contentHeight = maxY - minY;
-    
-    if (scrollContainerRef.current) {
-      const { clientWidth, clientHeight } = scrollContainerRef.current;
-      const newZoomX = Math.min(Math.max(clientWidth / contentWidth, 0.3), 2);
-      const newZoomY = Math.min(Math.max(clientHeight / contentHeight, 0.3), 2);
-      
-      setZoomX(newZoomX);
-      setZoomY(newZoomY);
-      
-      setTimeout(() => {
-        if (scrollContainerRef.current) {
-          scrollContainerRef.current.scrollLeft = (minX + (maxX - minX) / 2) * newZoomX - clientWidth / 2;
-          scrollContainerRef.current.scrollTop = (minY + (maxY - minY) / 2) * newZoomY - clientHeight / 2;
-        }
-      }, 50);
-    }
-  };
-
-  const centerCanvas = () => {
-    if (scrollContainerRef.current) {
-      const { scrollWidth, scrollHeight, clientWidth, clientHeight } = scrollContainerRef.current;
-      scrollContainerRef.current.scrollLeft = (scrollWidth - clientWidth) / 2;
-      scrollContainerRef.current.scrollTop = (scrollHeight - clientHeight) / 2;
-    }
-  };
-
-  useEffect(() => {
-    if (!showSplash) {
-      setTimeout(centerCanvas, 100);
-    }
-  }, [showSplash]);
 
   const handleCopyNewick = () => {
     const newick = generateNewickString(activeSpecies, gameState.links);
@@ -1141,19 +1075,6 @@ export default function App() {
                         {t.createHypo}
                     </button>
 
-                    <button 
-                        onClick={handleClearAll}
-                        title={t.tooltipClearAll}
-                        className={`w-full py-2 border rounded text-[10px] md:text-xs font-bold transition-colors flex items-center justify-center gap-2 ${
-                          theme === 'dark' 
-                            ? 'bg-rose-900/20 border-rose-900/50 text-rose-400 hover:bg-rose-900/40 hover:text-rose-300' 
-                            : 'bg-rose-50 border-rose-200 text-rose-600 hover:bg-rose-100 hover:text-rose-700'
-                        }`}
-                    >
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-                        {t.clearAll}
-                    </button>
-
                     <div className="flex flex-col gap-1">
                          {showSecretButtons && (
                            <div className="flex flex-col gap-1">
@@ -1185,27 +1106,25 @@ export default function App() {
 
       {/* Main Canvas */}
       <div className="flex-1 flex flex-col relative">
-        <div className={`min-h-[3.5rem] border-b flex flex-col md:flex-row items-center justify-between px-4 md:px-6 shadow-lg z-10 transition-colors ${theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
-            <div className="flex items-center w-full md:w-auto py-2 md:py-0">
-                {!sidebarOpen && (
-                  <button onClick={() => setSidebarOpen(true)} className={`mr-2 p-1 ${theme === 'dark' ? 'hover:bg-slate-800' : 'hover:bg-slate-200'} rounded text-slate-400 md:hidden`}>
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>
-                  </button>
-                )}
-                <span className={`font-bold font-mono ${theme === 'dark' ? 'text-slate-300' : 'text-slate-500'} text-[10px] md:text-xs truncate flex-1 min-w-0`}>{gameState.message}</span>
-            </div>
-            <div className="flex gap-1 md:gap-2 pb-2 md:pb-0 overflow-x-auto no-scrollbar w-full md:w-auto justify-end">
+        <div className={`h-14 border-b flex items-center justify-between px-4 md:px-6 shadow-lg z-10 transition-colors ${theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
+            {!sidebarOpen && (
+              <button onClick={() => setSidebarOpen(true)} className={`mr-2 p-1 ${theme === 'dark' ? 'hover:bg-slate-800' : 'hover:bg-slate-200'} rounded text-slate-400 md:hidden`}>
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>
+              </button>
+            )}
+            <span className={`font-bold font-mono ${theme === 'dark' ? 'text-slate-300' : 'text-slate-500'} text-[10px] md:text-xs truncate flex-1`}>{gameState.message}</span>
+            <div className="flex gap-2 ml-2">
                 {gameState.version === GameVersion.V4_METABARCODING && (
-                  <button onClick={() => setShowAlignment(true)} title={t.tooltipAlignment} className="flex-shrink-0 px-2 md:px-4 py-1.5 bg-emerald-700 text-white rounded text-[9px] md:text-xs font-bold font-mono shadow-lg hover:bg-emerald-600 transition-colors uppercase">{t.alignmentMode}</button>
+                  <button onClick={() => setShowAlignment(true)} title={t.tooltipAlignment} className="px-3 md:px-5 py-1.5 bg-emerald-700 text-white rounded text-[10px] md:text-xs font-bold font-mono shadow-lg hover:bg-emerald-600 transition-colors uppercase">{t.alignmentMode}</button>
                 )}
-                <button onClick={() => setShowMatrix(true)} title={t.tooltipMatrix} className="flex-shrink-0 px-2 md:px-4 py-1.5 bg-cyan-700 text-white rounded text-[9px] md:text-xs font-bold font-mono shadow-lg hover:bg-cyan-600 transition-colors uppercase">{t.matrixTitle}</button>
-                <button onClick={handleParsimony} title={t.tooltipParsimony} className="flex-shrink-0 px-2 md:px-4 py-1.5 bg-slate-800 text-slate-300 border border-slate-700 rounded text-[9px] md:text-xs font-bold font-mono shadow-lg hover:bg-slate-700 hover:text-white transition-colors uppercase">{t.parsimony}</button>
-                <button onClick={handleTidyTree} title={t.tooltipTidy} className="flex-shrink-0 px-2 md:px-4 py-1.5 bg-slate-700 text-white rounded text-[9px] md:text-xs font-bold font-mono shadow-lg hover:bg-slate-600 transition-colors uppercase">{t.tidyTree}</button>
-                <button onClick={validateTree} title={t.tooltipValidate} className="flex-shrink-0 px-2 md:px-4 py-1.5 bg-emerald-600 text-white rounded text-[9px] md:text-xs font-bold font-mono shadow-lg hover:bg-emerald-500 transition-colors uppercase">{t.validate}</button>
+                <button onClick={() => setShowMatrix(true)} title={t.tooltipMatrix} className="px-3 md:px-5 py-1.5 bg-cyan-700 text-white rounded text-[10px] md:text-xs font-bold font-mono shadow-lg hover:bg-cyan-600 transition-colors uppercase">{t.matrixTitle}</button>
+                <button onClick={handleParsimony} title={t.tooltipParsimony} className="px-3 md:px-5 py-1.5 bg-slate-800 text-slate-300 border border-slate-700 rounded text-[10px] md:text-xs font-bold font-mono shadow-lg hover:bg-slate-700 hover:text-white transition-colors uppercase">{t.parsimony}</button>
+                <button onClick={handleTidyTree} title={t.tooltipTidy} className="px-3 md:px-5 py-1.5 bg-slate-700 text-white rounded text-[10px] md:text-xs font-bold font-mono shadow-lg hover:bg-slate-600 transition-colors uppercase">{t.tidyTree}</button>
+                <button onClick={validateTree} title={t.tooltipValidate} className="px-3 md:px-5 py-1.5 bg-emerald-600 text-white rounded text-[10px] md:text-xs font-bold font-mono shadow-lg hover:bg-emerald-500 transition-colors uppercase">{t.validate}</button>
             </div>
         </div>
 
-        <div className="flex-1 relative overflow-auto custom-scrollbar bg-slate-900/10" ref={scrollContainerRef}>
+        <div className="flex-1 relative overflow-auto custom-scrollbar">
             <div className={`absolute bottom-6 right-6 z-50 grid grid-cols-3 gap-1 rounded border p-2 shadow-xl ${theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
                 {/* Row 1 */}
                 <div></div>
@@ -1224,44 +1143,23 @@ export default function App() {
                 </button>
 
                 {/* Row 3 */}
-                <button onClick={handleFitToScreen} title={t.tooltipFitToScreen} className={`w-8 h-8 flex items-center justify-center text-[10px] font-bold rounded transition-colors ${theme === 'dark' ? 'bg-slate-800/50 text-slate-400 hover:text-cyan-500' : 'bg-slate-200 text-slate-600 hover:text-cyan-600'}`}>
-                  {t.fitToScreen}
-                </button>
+                <div></div>
                 <button onClick={() => handleZoomY(-0.1)} title="Zoom Y -" className={`w-8 h-8 flex items-center justify-center text-lg font-bold rounded transition-colors ${theme === 'dark' ? 'bg-slate-800/50 text-slate-400 hover:text-cyan-500' : 'bg-slate-200 text-slate-600 hover:text-cyan-600'}`}>
                   <span className="relative top-1">↓</span>
                 </button>
-                <button onClick={centerCanvas} title="Center Canvas" className={`w-8 h-8 flex items-center justify-center text-lg font-bold rounded transition-colors ${theme === 'dark' ? 'bg-slate-800/50 text-slate-400 hover:text-cyan-500' : 'bg-slate-200 text-slate-600 hover:text-cyan-600'}`}>
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
-                </button>
+                <div></div>
             </div>
 
             <div 
-                style={{ 
-                    width: 4000 * zoomX, 
-                    height: 4000 * zoomY,
-                    position: 'relative',
-                    minWidth: '100%',
-                    minHeight: '100%'
-                }}
+                ref={containerRef}
+                className="w-full h-full cursor-crosshair origin-top-left"
+                style={{ transform: `scale(${zoomX}, ${zoomY})` }}
+                onClick={handleCanvasClick}
+                onMouseMove={handleMouseMove}
+                onMouseUp={handleMouseUp}
+                onMouseLeave={handleMouseUp}
             >
-                <div 
-                    ref={containerRef}
-                    className="cursor-crosshair"
-                    style={{ 
-                        width: 4000, 
-                        height: 4000,
-                        transform: `scale(${zoomX}, ${zoomY})`,
-                        transformOrigin: 'top left',
-                        position: 'absolute',
-                        top: 0,
-                        left: 0
-                    }}
-                    onClick={handleCanvasClick}
-                    onMouseMove={handleMouseMove}
-                    onMouseUp={handleMouseUp}
-                    onMouseLeave={handleMouseUp}
-                >
-                    <div className={`absolute inset-0 opacity-5 pointer-events-none`} style={{ width: '100%', height: '100%', backgroundImage: `linear-gradient(${theme === 'dark' ? '#334155' : '#cbd5e1'} 1px, transparent 1px), linear-gradient(90deg, ${theme === 'dark' ? '#334155' : '#cbd5e1'} 1px, transparent 1px)`, backgroundSize: '40px 40px' }}></div>
+                <div className={`absolute inset-0 opacity-5 pointer-events-none`} style={{ width: '200%', height: '200%', backgroundImage: `linear-gradient(${theme === 'dark' ? '#334155' : '#cbd5e1'} 1px, transparent 1px), linear-gradient(90deg, ${theme === 'dark' ? '#334155' : '#cbd5e1'} 1px, transparent 1px)`, backgroundSize: '40px 40px' }}></div>
                 
                 {renderTimeGuidelines()}
 
@@ -1362,6 +1260,5 @@ export default function App() {
         </div>
       </div>
     </div>
-  </div>
-);
+  );
 }

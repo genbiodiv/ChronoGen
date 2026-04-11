@@ -98,11 +98,7 @@ export const translations = {
     uploadMatrix: "Subir CSV",
     alignmentTitle: "Alineamiento de Secuencias",
     tooltipAlignment: "Compara las secuencias de ADN de los especímenes colocados",
-    alignmentMode: "Alineamiento",
-    clearAll: "BORRAR TODO",
-    tooltipClearAll: "Elimina todos los elementos de la pizarra",
-    fitToScreen: "AJUSTAR",
-    tooltipFitToScreen: "Ajusta la vista para mostrar todos los elementos"
+    alignmentMode: "Alineamiento"
   },
   en: {
     title: "CHRONO.GEN",
@@ -201,10 +197,6 @@ export const translations = {
     uploadMatrix: "Upload CSV",
     alignmentTitle: "Sequence Alignment",
     tooltipAlignment: "Compare DNA sequences of placed specimens",
-    alignmentMode: "Alignment",
-    clearAll: "CLEAR ALL",
-    tooltipClearAll: "Remove all elements from the board",
-    fitToScreen: "FIT",
-    tooltipFitToScreen: "Adjust the view to show all elements"
+    alignmentMode: "Alignment"
   }
 };

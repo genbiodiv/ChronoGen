@@ -1185,21 +1185,23 @@ export default function App() {
 
       {/* Main Canvas */}
       <div className="flex-1 flex flex-col relative">
-        <div className={`h-14 border-b flex items-center justify-between px-4 md:px-6 shadow-lg z-10 transition-colors ${theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
-            {!sidebarOpen && (
-              <button onClick={() => setSidebarOpen(true)} className={`mr-2 p-1 ${theme === 'dark' ? 'hover:bg-slate-800' : 'hover:bg-slate-200'} rounded text-slate-400 md:hidden`}>
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>
-              </button>
-            )}
-            <span className={`font-bold font-mono ${theme === 'dark' ? 'text-slate-300' : 'text-slate-500'} text-[10px] md:text-xs truncate flex-1`}>{gameState.message}</span>
-            <div className="flex gap-2 ml-2">
-                {gameState.version === GameVersion.V4_METABARCODING && (
-                  <button onClick={() => setShowAlignment(true)} title={t.tooltipAlignment} className="px-3 md:px-5 py-1.5 bg-emerald-700 text-white rounded text-[10px] md:text-xs font-bold font-mono shadow-lg hover:bg-emerald-600 transition-colors uppercase">{t.alignmentMode}</button>
+        <div className={`min-h-[3.5rem] border-b flex flex-col md:flex-row items-center justify-between px-4 md:px-6 shadow-lg z-10 transition-colors ${theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
+            <div className="flex items-center w-full md:w-auto py-2 md:py-0">
+                {!sidebarOpen && (
+                  <button onClick={() => setSidebarOpen(true)} className={`mr-2 p-1 ${theme === 'dark' ? 'hover:bg-slate-800' : 'hover:bg-slate-200'} rounded text-slate-400 md:hidden`}>
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>
+                  </button>
                 )}
-                <button onClick={() => setShowMatrix(true)} title={t.tooltipMatrix} className="px-3 md:px-5 py-1.5 bg-cyan-700 text-white rounded text-[10px] md:text-xs font-bold font-mono shadow-lg hover:bg-cyan-600 transition-colors uppercase">{t.matrixTitle}</button>
-                <button onClick={handleParsimony} title={t.tooltipParsimony} className="px-3 md:px-5 py-1.5 bg-slate-800 text-slate-300 border border-slate-700 rounded text-[10px] md:text-xs font-bold font-mono shadow-lg hover:bg-slate-700 hover:text-white transition-colors uppercase">{t.parsimony}</button>
-                <button onClick={handleTidyTree} title={t.tooltipTidy} className="px-3 md:px-5 py-1.5 bg-slate-700 text-white rounded text-[10px] md:text-xs font-bold font-mono shadow-lg hover:bg-slate-600 transition-colors uppercase">{t.tidyTree}</button>
-                <button onClick={validateTree} title={t.tooltipValidate} className="px-3 md:px-5 py-1.5 bg-emerald-600 text-white rounded text-[10px] md:text-xs font-bold font-mono shadow-lg hover:bg-emerald-500 transition-colors uppercase">{t.validate}</button>
+                <span className={`font-bold font-mono ${theme === 'dark' ? 'text-slate-300' : 'text-slate-500'} text-[10px] md:text-xs truncate flex-1 min-w-0`}>{gameState.message}</span>
+            </div>
+            <div className="flex gap-1 md:gap-2 pb-2 md:pb-0 overflow-x-auto no-scrollbar w-full md:w-auto justify-end">
+                {gameState.version === GameVersion.V4_METABARCODING && (
+                  <button onClick={() => setShowAlignment(true)} title={t.tooltipAlignment} className="flex-shrink-0 px-2 md:px-4 py-1.5 bg-emerald-700 text-white rounded text-[9px] md:text-xs font-bold font-mono shadow-lg hover:bg-emerald-600 transition-colors uppercase">{t.alignmentMode}</button>
+                )}
+                <button onClick={() => setShowMatrix(true)} title={t.tooltipMatrix} className="flex-shrink-0 px-2 md:px-4 py-1.5 bg-cyan-700 text-white rounded text-[9px] md:text-xs font-bold font-mono shadow-lg hover:bg-cyan-600 transition-colors uppercase">{t.matrixTitle}</button>
+                <button onClick={handleParsimony} title={t.tooltipParsimony} className="flex-shrink-0 px-2 md:px-4 py-1.5 bg-slate-800 text-slate-300 border border-slate-700 rounded text-[9px] md:text-xs font-bold font-mono shadow-lg hover:bg-slate-700 hover:text-white transition-colors uppercase">{t.parsimony}</button>
+                <button onClick={handleTidyTree} title={t.tooltipTidy} className="flex-shrink-0 px-2 md:px-4 py-1.5 bg-slate-700 text-white rounded text-[9px] md:text-xs font-bold font-mono shadow-lg hover:bg-slate-600 transition-colors uppercase">{t.tidyTree}</button>
+                <button onClick={validateTree} title={t.tooltipValidate} className="flex-shrink-0 px-2 md:px-4 py-1.5 bg-emerald-600 text-white rounded text-[9px] md:text-xs font-bold font-mono shadow-lg hover:bg-emerald-500 transition-colors uppercase">{t.validate}</button>
             </div>
         </div>
 

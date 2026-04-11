@@ -13,17 +13,29 @@ interface CreatureProps {
 
 const Barcode: React.FC<{ dna: string, size: number, theme?: 'dark' | 'light' }> = ({ dna, size, theme }) => {
   const colors = dna.split('').map((char) => {
-    if (char === 'A') return 'bg-rose-500';
-    if (char === 'T') return 'bg-sky-400';
-    if (char === 'C') return 'bg-emerald-400';
-    if (char === 'G') return 'bg-amber-400';
-    return 'bg-slate-500';
+    if (char === 'A') return 'bg-rose-500/85';
+    if (char === 'T') return 'bg-sky-400/85';
+    if (char === 'C') return 'bg-emerald-400/85';
+    if (char === 'G') return 'bg-amber-400/85';
+    return 'bg-slate-500/85';
   });
 
+  const isHighDensity = dna.length > 12;
+  const minNucleotideHeight = 3.5; // Increased further for clarity
+  const padding = 12; // Corresponding to p-1.5 (6px * 2)
+  const calculatedHeight = Math.max(size, (dna.length * minNucleotideHeight) + padding);
+
   return (
-    <div className={`flex flex-col gap-[1px] p-1 ${theme === 'dark' ? 'bg-black/50' : 'bg-white/50'} border ${theme === 'dark' ? 'border-slate-700' : 'border-slate-200'} rounded`} style={{ width: size, height: size }}>
+    <div 
+      className={`flex flex-col ${isHighDensity ? 'gap-0' : 'gap-[1px]'} p-1.5 ${theme === 'dark' ? 'bg-slate-950/90' : 'bg-slate-200/50'} border ${theme === 'dark' ? 'border-slate-800' : 'border-slate-300'} rounded-sm shadow-inner overflow-hidden`} 
+      style={{ width: size, height: calculatedHeight }}
+    >
       {colors.map((colorClass, idx) => (
-        <div key={idx} className={`w-full flex-1 ${colorClass} shadow-[inset_0_1px_1px_rgba(255,255,255,0.2)]`} />
+        <div 
+          key={idx} 
+          className={`w-full flex-1 ${colorClass} ${isHighDensity ? 'border-b-[0.5px] border-black/5' : 'rounded-[0.5px]'} transition-colors duration-300`} 
+          title={`${dna[idx]} (pos ${idx + 1})`}
+        />
       ))}
     </div>
   );
@@ -96,6 +108,15 @@ const PixelAlien: React.FC<{ species: Species, size: number, theme?: 'dark' | 'l
 export const Creature: React.FC<CreatureProps> = ({ species, version, size = 50, selected, status = 'pending', theme = 'dark', onClick }) => {
   const isBarcodeMode = version === GameVersion.V4_METABARCODING;
 
+  // Calculate required height for barcode mode to ensure nucleotides are visible
+  const minNucleotideHeight = 3.5;
+  const barcodePadding = 12;
+  const calculatedBarcodeHeight = isBarcodeMode 
+    ? Math.max(size * 0.9, (species.dnaSequence.length * minNucleotideHeight) + barcodePadding)
+    : size;
+  
+  const containerHeight = calculatedBarcodeHeight + 32; // Base height for label and spacing
+
   let statusClasses = '';
   if (status === 'correct') statusClasses = theme === 'dark' ? 'bg-emerald-900/40 border-emerald-500 shadow-[0_0_15px_rgba(16,185,129,0.3)]' : 'bg-emerald-50 border-emerald-500 shadow-[0_0_15px_rgba(16,185,129,0.2)]';
   if (status === 'incorrect') statusClasses = theme === 'dark' ? 'bg-rose-900/40 border-rose-500 shadow-[0_0_15px_rgba(244,63,94,0.3)]' : 'bg-rose-50 border-rose-500 shadow-[0_0_15px_rgba(244,63,94,0.2)]';
@@ -109,7 +130,7 @@ export const Creature: React.FC<CreatureProps> = ({ species, version, size = 50,
             : status !== 'pending' ? statusClasses : (theme === 'dark' ? 'bg-slate-900/80 hover:bg-slate-800 border-slate-700/50' : 'bg-white hover:bg-slate-50 border-slate-200') + ' border shadow-sm hover:shadow-cyan-900/20'
         }
       `}
-      style={{ width: size + 16, height: size + 32 }}
+      style={{ width: size + 16, height: containerHeight }}
       onClick={onClick}
     >
       <div className="flex-1 flex items-center justify-center">

@@ -95,7 +95,10 @@ export const translations = {
     tooltipMatrix: "Abre la matriz de caracteres para mapear rasgos",
     deleteCharacter: "Eliminar carácter",
     downloadMatrix: "Descargar CSV",
-    uploadMatrix: "Subir CSV"
+    uploadMatrix: "Subir CSV",
+    alignmentTitle: "Alineamiento de Secuencias",
+    tooltipAlignment: "Compara las secuencias de ADN de los especímenes colocados",
+    alignmentMode: "Alineamiento"
   },
   en: {
     title: "CHRONO.GEN",
@@ -191,6 +194,9 @@ export const translations = {
     tooltipMatrix: "Open the character matrix to map traits",
     deleteCharacter: "Delete character",
     downloadMatrix: "Download CSV",
-    uploadMatrix: "Upload CSV"
+    uploadMatrix: "Upload CSV",
+    alignmentTitle: "Sequence Alignment",
+    tooltipAlignment: "Compare DNA sequences of placed specimens",
+    alignmentMode: "Alignment"
   }
 };

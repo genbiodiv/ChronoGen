@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { GameVersion, GameDifficulty, GameState, Species, TimePeriod, NodePosition, TreeLink } from './types';
-import { INITIAL_SPECIES, ENVIRONMENTS } from './constants';
+import { INITIAL_SPECIES, ENVIRONMENTS, getDynamicDNA } from './constants';
 import { Creature } from './components/Creature';
 import { CheatSheet } from './components/CheatSheet';
 import { CharacterMatrix } from './components/CharacterMatrix';
+import { DNAAlignment } from './components/DNAAlignment';
 import { generateNewickString } from './utils';
 import { Language, translations } from './translations';
 
@@ -45,6 +46,7 @@ export default function App() {
   const [hasDragged, setHasDragged] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [showMatrix, setShowMatrix] = useState(false);
+  const [showAlignment, setShowAlignment] = useState(false);
   const [zoomX, setZoomX] = useState(1);
   const [zoomY, setZoomY] = useState(1);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -114,7 +116,14 @@ export default function App() {
 
     // Shuffle species
     const shuffled = [...filtered].sort(() => Math.random() - 0.5);
-    setActiveSpecies(shuffled);
+    
+    // Update DNA based on difficulty
+    const withDynamicDNA = shuffled.map(s => ({
+        ...s,
+        dnaSequence: getDynamicDNA(s, gameState.difficulty)
+    }));
+
+    setActiveSpecies(withDynamicDNA);
     
     setGameState(prev => ({
       ...prev,
@@ -185,21 +194,63 @@ export default function App() {
       }
     });
 
-    // Position nodes
-    Object.entries(levels).forEach(([levelStr, ids]) => {
-      const level = parseInt(levelStr);
-      ids.forEach((id, i) => {
-        const pos = {
-          x: 100 + (i * 150),
-          y: 100 + (level * 150)
-        };
+    const nodePositions: Record<string, NodePosition> = {};
+    const levelHeight = 150;
+    const siblingSpacing = 180;
+    
+    // 1. Position Level 0 (Tips) first to establish width
+    if (levels[0]) {
+        levels[0].forEach((id, i) => {
+            nodePositions[id] = { x: 100 + (i * siblingSpacing), y: 100 };
+        });
+    }
+
+    // 2. Position higher levels bottom-up based on child averages
+    const sortedLevels = Object.keys(levels).map(Number).sort((a, b) => a - b);
+    for (const level of sortedLevels) {
+        if (level === 0) continue;
+        levels[level].forEach(id => {
+            const children = Array.from(involvedNodeIds).filter(childId => {
+                const child = INITIAL_SPECIES.find(s => s.id === childId);
+                return child && child.parentId === id;
+            });
+            
+            let x: number;
+            if (children.length > 0) {
+                const childXs = children.map(cid => nodePositions[cid]?.x).filter(x => x !== undefined);
+                if (childXs.length > 0) {
+                    x = childXs.reduce((a, b) => a + b, 0) / childXs.length;
+                } else {
+                    x = 100;
+                }
+            } else {
+                x = 100;
+            }
+            nodePositions[id] = { x, y: 100 + (level * levelHeight) };
+        });
         
+        // Resolve overlaps at this level
+        const levelNodes = levels[level].sort((a, b) => nodePositions[a].x - nodePositions[b].x);
+        for (let i = 1; i < levelNodes.length; i++) {
+            const prevId = levelNodes[i-1];
+            const currId = levelNodes[i];
+            const minSpacing = 120;
+            if (nodePositions[currId].x < nodePositions[prevId].x + minSpacing) {
+                nodePositions[currId].x = nodePositions[prevId].x + minSpacing;
+            }
+        }
+    }
+
+    // Apply positions and statuses
+    const newNodeStatuses: Record<string, 'correct' | 'incorrect' | 'pending'> = {};
+    involvedNodeIds.forEach(id => {
+        const pos = nodePositions[id];
+        newNodeStatuses[id] = 'correct';
         if (activeSpecies.some(s => s.id === id)) {
           newPlacedNodes[id] = pos;
         } else {
           newHypotheticalNodes[id] = pos;
         }
-      });
     });
 
     // Create links
@@ -219,6 +270,10 @@ export default function App() {
       placedNodes: newPlacedNodes,
       hypotheticalNodes: newHypotheticalNodes,
       links: newLinks,
+      selectedSpeciesId: null,
+      selectedHypothesisId: null,
+      selectedIds: [],
+      nodeStatuses: newNodeStatuses,
       message: t.excellentDeduction
     }));
   };
@@ -509,11 +564,15 @@ export default function App() {
             selectedHypothesisId: null, 
             selectedIds: [] 
         }));
-    } else if (gameState.version === GameVersion.V1_MORPHOLOGY) {
+    } else {
+        // Create hypothetical node on empty canvas click in any mode
         const id = `hypo_${Date.now()}`;
         setGameState(prev => ({
             ...prev,
-            hypotheticalNodes: { ...prev.hypotheticalNodes, [id]: { x, y } }
+            hypotheticalNodes: { ...prev.hypotheticalNodes, [id]: { x, y } },
+            selectedSpeciesId: null,
+            selectedHypothesisId: null,
+            selectedIds: []
         }));
     }
   };
@@ -659,7 +718,7 @@ export default function App() {
         const directChildren: string[] = gameState.links.filter(l => l.parentId === nodeId).map(l => l.childId);
         let leaves: string[] = [];
         directChildren.forEach((child: string) => {
-            if (child.startsWith('hypo_')) leaves = [...leaves, ...getNodeDescendants(child, visited)];
+            if (gameState.hypotheticalNodes[child]) leaves = [...leaves, ...getNodeDescendants(child, visited)];
             else leaves.push(child);
         });
         return leaves;
@@ -670,7 +729,7 @@ export default function App() {
         const childId = link.childId;
         let isCorrect = false;
 
-        if (!parentId.startsWith('hypo_')) {
+        if (!gameState.hypotheticalNodes[parentId]) {
             // Species to Species connection (Fossil mode)
             const parentSpecies = INITIAL_SPECIES.find(s => s.id === parentId);
             const childSpecies = INITIAL_SPECIES.find(s => s.id === childId);
@@ -694,7 +753,7 @@ export default function App() {
                 const lcaId = getCommonTruthAncestor(descendants);
                 if (lcaId) {
                     // If the child is a species, check if it's a direct descendant of the LCA or part of the clade
-                    const childIsSpecies = !childId.startsWith('hypo_');
+                    const childIsSpecies = !gameState.hypotheticalNodes[childId];
                     if (childIsSpecies) {
                         const trueAncestors = findTrueAncestor(childId);
                         if (trueAncestors.includes(lcaId)) {
@@ -858,6 +917,13 @@ export default function App() {
       
       <CheatSheet isOpen={showCheatSheet} onClose={() => setShowCheatSheet(false)} allSpecies={INITIAL_SPECIES} language={language} />
       <CharacterMatrix isOpen={showMatrix} onClose={() => setShowMatrix(false)} species={activeSpecies} language={language} theme={theme} />
+      <DNAAlignment 
+        isOpen={showAlignment}
+        onClose={() => setShowAlignment(false)}
+        placedSpecies={activeSpecies.filter(s => gameState.placedNodes[s.id])}
+        language={language}
+        theme={theme}
+      />
 
       {/* Success Modal */}
       {showSuccessModal && (
@@ -968,7 +1034,7 @@ export default function App() {
                                     <Creature 
                                         species={s} 
                                         version={gameState.version} 
-                                        size={window.innerWidth < 768 ? 30 : 40} 
+                                        size={window.innerWidth < 768 ? (gameState.version === 4 ? 45 : 30) : (gameState.version === 4 ? 60 : 40)} 
                                         selected={gameState.selectedSpeciesId === s.id}
                                         status={gameState.nodeStatuses[s.id]}
                                         theme={theme}
@@ -1033,6 +1099,9 @@ export default function App() {
             )}
             <span className={`font-bold font-mono ${theme === 'dark' ? 'text-slate-300' : 'text-slate-500'} text-[10px] md:text-xs truncate flex-1`}>{gameState.message}</span>
             <div className="flex gap-2 ml-2">
+                {gameState.version === GameVersion.V4_METABARCODING && (
+                  <button onClick={() => setShowAlignment(true)} title={t.tooltipAlignment} className="px-3 md:px-5 py-1.5 bg-emerald-700 text-white rounded text-[10px] md:text-xs font-bold font-mono shadow-lg hover:bg-emerald-600 transition-colors uppercase">{t.alignmentMode}</button>
+                )}
                 <button onClick={() => setShowMatrix(true)} title={t.tooltipMatrix} className="px-3 md:px-5 py-1.5 bg-cyan-700 text-white rounded text-[10px] md:text-xs font-bold font-mono shadow-lg hover:bg-cyan-600 transition-colors uppercase">{t.matrixTitle}</button>
                 <button onClick={handleParsimony} title={t.tooltipParsimony} className="px-3 md:px-5 py-1.5 bg-slate-800 text-slate-300 border border-slate-700 rounded text-[10px] md:text-xs font-bold font-mono shadow-lg hover:bg-slate-700 hover:text-white transition-colors uppercase">{t.parsimony}</button>
                 <button onClick={handleTidyTree} title={t.tooltipTidy} className="px-3 md:px-5 py-1.5 bg-slate-700 text-white rounded text-[10px] md:text-xs font-bold font-mono shadow-lg hover:bg-slate-600 transition-colors uppercase">{t.tidyTree}</button>
@@ -1126,7 +1195,7 @@ export default function App() {
                             <Creature 
                                 species={species} 
                                 version={gameState.version} 
-                                size={window.innerWidth < 768 ? 35 : 50} 
+                                size={window.innerWidth < 768 ? (gameState.version === 4 ? 50 : 35) : (gameState.version === 4 ? 75 : 50)} 
                                 selected={gameState.selectedIds.includes(id)} 
                                 status={gameState.nodeStatuses[id]}
                                 theme={theme}

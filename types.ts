@@ -19,6 +19,7 @@ export interface Morphology {
   headShape: 'round' | 'square' | 'triangle';
   hasTail: boolean;
   color: string;
+  colorName?: string;
   pattern: 'solid' | 'striped' | 'spotted';
   size: number;
 }

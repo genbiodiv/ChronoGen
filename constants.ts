@@ -2,54 +2,73 @@ import { Species, TimePeriod, Environment } from './types';
 
 // Helper to generate DNA string from morphology
 const generateDNA = (morph: any, length: number = 6, seed: string = '', difficulty: string = 'easy'): string => {
-  const map: any = {
-    round: 'A', square: 'T', triangle: 'C',
-    solid: 'GG', striped: 'GT', spotted: 'TT',
-    red: 'AA', blue: 'CC', green: 'TT', yellow: 'GG', purple: 'AC', darkpink: 'AG',
-    azure: 'CG', brown: 'TA', slate: 'GC'
-  };
-
-  const numToBase = (n: number) => ["A", "T", "C", "G"][n % 4];
-  
-  const baseParts = [
-    map[morph.headShape] || 'A',
-    numToBase(morph.bodySegments),
-    numToBase(morph.legCount),
-    morph.hasTail ? 'A' : 'G',
-    map[morph.colorName] || 'A'
-  ];
-  
-  // Use a deterministic pseudo-random generator based on seed (species ID)
-  const getPseudoRandom = (idx: number) => {
-    const s = seed + idx + difficulty;
-    let hash = 0;
-    for (let i = 0; i < s.length; i++) {
-        hash = ((hash << 5) - hash) + s.charCodeAt(i);
-        hash |= 0;
+  // 1. Phenotype Mapping (Morphological traits)
+  const traitMap: any = {
+    head: { round: 'AA', square: 'TT', triangle: 'CC' },
+    pattern: { solid: 'GG', striped: 'GT', spotted: 'TT' },
+    color: {
+      red: 'AA', blue: 'CC', green: 'TT', yellow: 'GG', 
+      purple: 'AC', darkpink: 'AG', azure: 'CG', brown: 'TA', 
+      slate: 'GC', orange: 'TC'
     }
-    return Math.abs(hash % 1000) / 1000;
   };
 
+  const getNumBases = (n: number) => {
+    const bases = ["A", "T", "C", "G"];
+    return bases[n % 4] + bases[(n + 1) % 4];
+  };
+
+  // 2. Genotype Mapping (Lineage/Clade markers)
+  const getLineageSignature = (id: string) => {
+    let sig = '';
+    // Major Clades
+    if (id.includes('_A')) sig += 'AT';
+    else if (id.includes('_B')) sig += 'GC';
+    else sig += 'AA';
+
+    // Sub-clades
+    if (id.includes('A1')) sig += 'CG';
+    if (id.includes('B1')) sig += 'TA';
+    if (id.includes('B2')) sig += 'CC';
+    
+    // Specific lineages
+    if (id.includes('a')) sig += 'G';
+    if (id.includes('b')) sig += 'C';
+    
+    // Tips mapping to clades
+    if (id.startsWith('tip_')) {
+      const num = parseInt(id.replace('tip_', ''));
+      if (num <= 4 || (num >= 11 && num <= 14)) sig += 'AT'; // Clade A
+      else sig += 'GC'; // Clade B
+    }
+
+    return sig.padEnd(8, 'G').substring(0, 8);
+  };
+
+  // Construct structured sequence
+  const phenotype = [
+    traitMap.head[morph.headShape] || 'AA',
+    getNumBases(morph.bodySegments || 1),
+    getNumBases(morph.legCount || 0),
+    morph.hasTail ? 'AT' : 'GC',
+    traitMap.pattern[morph.pattern] || 'GG',
+    traitMap.color[morph.colorName] || 'AA'
+  ].join(''); // 12 bases
+
+  const genotype = getLineageSignature(seed); // 8 bases
+  
+  let fullSequence = phenotype + genotype; // 20 bases
+  
+  // Fill remaining length with deterministic noise
   const bases = ["A", "T", "G", "C"];
-  let dna = "";
-
-  // Interleave noise based on difficulty to make patterns harder to spot
-  const noiseFrequency = difficulty === 'hard' ? 0.5 : (difficulty === 'medium' ? 0.25 : 0);
-
-  baseParts.forEach((part, pIdx) => {
-    dna += part;
-    // Add "junk" DNA between functional markers
-    if (getPseudoRandom(pIdx * 77) < noiseFrequency) {
-        dna += bases[Math.floor(getPseudoRandom(pIdx * 133) * 4)];
-    }
-  });
-
-  while (dna.length < length) {
-    const rand = getPseudoRandom(dna.length);
-    dna += bases[Math.floor(rand * 4)];
+  let i = 0;
+  while (fullSequence.length < length) {
+    const charCode = seed.charCodeAt(i % seed.length) || 0;
+    fullSequence += bases[(charCode + i + fullSequence.length) % 4];
+    i++;
   }
-  
-  return dna.substring(0, length);
+
+  return fullSequence.substring(0, length);
 };
 
 export const ENVIRONMENTS: Environment[] = [
@@ -187,7 +206,7 @@ const tip_14: Species = { id: 'tip_14', code: 'COB', name: 'Cobalt', timePeriod:
 const tip_5: Species = { id: 'tip_5', code: 'TIG', name: 'Tiger', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_B1a_1_T1.morphology, size: 55 }, dnaSequence: generateDNA({...sp_B1a_1_T1.morphology}), parentId: 'anc_B1a_1_s1' };
 const tip_6: Species = { id: 'tip_6', code: 'CAT', name: 'Cat', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_B1a_1_T1.morphology, size: 30, headShape: 'round' }, dnaSequence: generateDNA({...sp_B1a_1_T1.morphology, headShape: 'round'}), parentId: 'anc_B1a_1_s1' };
 const tip_15: Species = { id: 'tip_15', code: 'LYN', name: 'Lynx', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_B1a_1_T1.morphology, size: 35, pattern: 'spotted' }, dnaSequence: generateDNA({...sp_B1a_1_T1.morphology, pattern: 'spotted'}), parentId: 'anc_B1a_1_s2' };
-const tip_16: Species = { id: 'tip_16', code: 'PUM', name: 'Puma', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_B1a_1_T1.morphology, size: 45, color: '#ea580c' }, dnaSequence: generateDNA({...sp_B1a_1_T1.morphology, color: 'yellow'}), parentId: 'anc_B1a_1_s2' };
+const tip_16: Species = { id: 'tip_16', code: 'PUM', name: 'Puma', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_B1a_1_T1.morphology, size: 45, color: '#eab308', colorName: 'yellow' }, dnaSequence: generateDNA({...sp_B1a_1_T1.morphology, colorName: 'yellow'}), parentId: 'anc_B1a_1_s2' };
 
 // From B1b_1 (Yellow Spotted 4-leg)
 const tip_7: Species = { id: 'tip_7', code: 'LEO', name: 'Leopard', timePeriod: TimePeriod.CONTEMPORARY, morphology: { ...sp_B1b_1_T1.morphology, size: 65 }, dnaSequence: generateDNA({...sp_B1b_1_T1.morphology}), parentId: 'anc_B1b_1_s1' };
